@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 
 interface ContractProps {
   pedido: any;
@@ -36,11 +36,11 @@ const ContractTemplate: React.FC<ContractProps> = ({ pedido, cliente }) => {
         <div className="flex justify-between items-start border-b-2 border-black pb-4 mb-6">
           <div>
             <h1 className="text-2xl font-black uppercase tracking-tighter text-blue-900">Locação de Artigos para Festas</h1>
-            <p className="font-bold">Fone: 48 98412.3233</p>
-            <p className="text-[10px]">Rua Bernardino Prudêncio de Amorim, 667, Jardim Janaína, Biguaçu, SC</p>
+            <p className="font-bold">Contato: ______________________________</p>
+            <p className="text-[10px]">Endereço: ______________________________________________</p>
           </div>
           <div className="text-right">
-             <h2 className="text-3xl font-black italic text-red-600">CLAUDIA FESTAS</h2>
+             <h2 className="text-3xl font-black italic text-red-600">GESTÃO DE EVENTOS</h2>
           </div>
         </div>
 
@@ -54,7 +54,7 @@ const ContractTemplate: React.FC<ContractProps> = ({ pedido, cliente }) => {
             {cliente.municipio ? ` - ${cliente.municipio.toUpperCase()}` : ''}
           </p>
           <p className="text-[10px] text-justify mt-2">
-            Este instrumento particular, abaixo assinado, LOCADORA CLAUDIA FESTAS, CNPJ 29.639.830/0001.45 e como locatário, <strong className="uppercase">{cliente.cliente} (ID: {cliente.id || '---'})</strong>, IDENTIFICAÇÃO: {cliente.cnpj || cliente.cpf || '___.___.___/__'}, com endereço em <strong className="uppercase">{cliente.endereco || 'NÃO INFORMADO'}</strong>, Bairro: <strong className="uppercase">{cliente.bairro || 'NÃO INFORMADO'}</strong>, tem ajustado o presente contrato de locação de equipamentos e utensílios (denominados diante descritos, sobre as cláusulas e condições seguintes).
+            Este instrumento particular, abaixo assinado, LOCADORA <strong>__________________________________</strong>, CNPJ <strong>__.___.___/____-__</strong> e como locatário, <strong className="uppercase">{cliente.cliente} (ID: {cliente.id || '---'})</strong>, IDENTIFICAÇÃO: {cliente.cnpj || cliente.cpf || '___.___.___/__'}, com endereço em <strong className="uppercase">{cliente.endereco || 'NÃO INFORMADO'}</strong>, Bairro: <strong className="uppercase">{cliente.bairro || 'NÃO INFORMADO'}</strong>, tem ajustado o presente contrato de locação de equipamentos e utensílios (denominados diante descritos, sobre as cláusulas e condições seguintes).
           </p>
           <p className="text-[10px] text-justify">
             Os bens a que se refere o presente contrato, todos de propriedade da LOCADORA, são:
@@ -140,7 +140,7 @@ const ContractTemplate: React.FC<ContractProps> = ({ pedido, cliente }) => {
           <div className="bg-gray-100 p-2 border border-black uppercase text-[11px] text-left">
             RECOLHER: {pedido.dataDevolucao ? new Date(pedido.dataDevolucao).toLocaleDateString('pt-BR') : '--/--/----'}
           </div>
-          <div className="pt-6 border-t border-black uppercase mt-10">Claudia Festas</div>
+          <div className="pt-6 border-t border-black uppercase mt-10">Gestão de Eventos</div>
         </div>
         <div className="flex flex-col justify-end">
             <div className="pt-6 border-t border-black uppercase">Locatário: {cliente.cliente} | ID: {cliente.id || '---'}</div>
@@ -151,3 +151,4 @@ const ContractTemplate: React.FC<ContractProps> = ({ pedido, cliente }) => {
 };
 
 export default ContractTemplate;
+

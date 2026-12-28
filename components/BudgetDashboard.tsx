@@ -1,9 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Select from 'react-select';
-import { db } from '../services/supabase';
-import { useEscapeClose } from '../services/useEscapeClose';
-import { showPlusServiceModal } from '../services/plusServiceModal';
-import logoImg from '../logo-sistema.png';
+import { db } from '../services/localStore';
+import { escapeCompanyHtml, formatCompanyAddress, getCompanyProfile } from '../services/companyProfile';
+import { PLAN_PLUS_ENABLED } from '../services/plan';
 
 interface BudgetItem {
   id: string;
@@ -30,7 +29,6 @@ const BudgetDashboard: React.FC = () => {
   const [busca, setBusca] = useState('');
   const [buscaCliente, setBuscaCliente] = useState('');
   const [modalAberto, setModalAberto] = useState(false);
-  useEscapeClose(modalAberto, () => { setModalAberto(false); limparFormularioOrcamento(); });
   const [orcamentoEmEdicaoId, setOrcamentoEmEdicaoId] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [buscandoCep, setBuscandoCep] = useState(false);
@@ -147,7 +145,7 @@ const BudgetDashboard: React.FC = () => {
   const formatarNomeProprio = (valor: string) => {
     return valor
       .toLowerCase()
-      .replace(/(^|\s)([a-zà-ú])/g, (match) => match.toUpperCase());
+      .replace(/(^|\s)(\p{L})/gu, (match) => match.toLocaleUpperCase('pt-BR'));
   };
 
   const formatarCpfCnpj = (valor: string) => {
@@ -399,7 +397,7 @@ const BudgetDashboard: React.FC = () => {
       setProdutosSelecionados([{ item: '', quantidade: 1 }]);
       setBuscaCliente('');
       setModalAberto(false);
-      alert(orcamentoEmEdicaoId ? 'Orçamento atualizado com sucesso!' : 'Orçamento salvo no Supabase com sucesso!');
+      alert(orcamentoEmEdicaoId ? 'Orçamento atualizado com sucesso!' : 'Orçamento salvo com sucesso!');
       setOrcamentoEmEdicaoId(null);
     } catch (err: any) {
       console.error('Erro ao salvar orçamento:', err);
@@ -739,7 +737,20 @@ const BudgetDashboard: React.FC = () => {
     setModalAberto(true);
   };
   const gerarDocumentoOrcamento = (orcamento: BudgetItem) => {
+    const empresa = getCompanyProfile();
+    const nomeEmpresa = escapeCompanyHtml(empresa.name);
+    const cnpjEmpresa = escapeCompanyHtml(empresa.cnpj || 'CNPJ não informado');
+    const telefoneEmpresa = escapeCompanyHtml(empresa.phone || 'Contato não informado');
+    const enderecoEmpresa = escapeCompanyHtml(formatCompanyAddress(empresa) || 'Endereço não informado');
+    const logoEmpresa = escapeCompanyHtml(localStorage.getItem('gestao_eventos_empresa_logo_v1') || '');
+    const logoHTML = logoEmpresa ? `<img src="${logoEmpresa}" alt="Logo ${nomeEmpresa}">` : 'GE';
     const cliente = clientes.find((item) => item.cliente === orcamento.cliente) || {};
+    const telefoneCliente = String(cliente.telefone || '').replace(/\D/g, '');
+    const numeroWhatsAppCliente = telefoneCliente.startsWith('55') && (telefoneCliente.length === 12 || telefoneCliente.length === 13)
+      ? telefoneCliente
+      : (telefoneCliente.length === 10 || telefoneCliente.length === 11) ? `55${telefoneCliente}` : '';
+    const mensagemWhatsApp = encodeURIComponent(`Olá, ${orcamento.cliente}! Estou entrando em contato sobre seu orçamento de R$ ${formatarNumeroMoeda(orcamento.valor)}.`);
+    const urlConversaWhatsApp = numeroWhatsAppCliente ? `https://wa.me/${numeroWhatsAppCliente}?text=${mensagemWhatsApp}` : '';
     const { dadosCliente, observacoesLimpas } = separarDadosClienteAvulso(orcamento.observacoes);
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
@@ -748,6 +759,8 @@ const BudgetDashboard: React.FC = () => {
       <html>
         <head>
           <title>ORÇAMENTO - ${orcamento.cliente}</title>
+          <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+          <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
           <style>
             @page { size: A4; margin: 0; }
             body { font-family: Arial, Helvetica, sans-serif; margin: 0; padding: 5mm 0; width: 210mm; min-height: 297mm; display: flex; justify-content: center; box-sizing: border-box; }
@@ -757,6 +770,10 @@ const BudgetDashboard: React.FC = () => {
             .preview-action.accept { background: #f97316; animation: accept-order-pulse 1s ease-in-out infinite; }
             .preview-action.accept.accepted { background: #16a34a; animation: none; cursor: default; }
             .preview-action.whatsapp { background: #16a34a; }
+            .plus-notice { display: none; position: fixed; inset: 0; z-index: 30; align-items: center; justify-content: center; padding: 20px; background: rgba(15,23,42,.58); backdrop-filter: blur(5px); }
+            .plus-notice.open { display: flex; }
+            .plus-notice-card { width: min(100%, 380px); border-radius: 24px; padding: 28px; background: white; box-shadow: 0 24px 70px rgba(0,0,0,.25); text-align: center; color: #111827; }
+            .plus-notice-card button { margin-top: 20px; width: 100%; border: 0; border-radius: 12px; padding: 12px; background: #1e40af; color: white; font-weight: 800; cursor: pointer; }
             @keyframes accept-order-pulse {
               0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(249,115,22,.45); }
               50% { transform: scale(1.06); box-shadow: 0 0 0 7px rgba(249,115,22,0); }
@@ -766,8 +783,8 @@ const BudgetDashboard: React.FC = () => {
             .page-container { width: 200mm; min-height: 285mm; padding: 10px; border: 2px solid black; box-sizing: border-box; }
             .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
             .company-name { font-weight: 900; font-size: 16px; color: #1e40af; text-decoration: underline; }
-            .logo-box { width: 80px; height: 80px; display: flex; align-items: center; justify-content: center; }
-            .logo-box img { width: 100%; height: 100%; object-fit: contain; }
+            .logo-box { width: 80px; height: 80px; display: flex; align-items: center; justify-content: center; ${logoEmpresa ? 'border: none;' : 'border: 2px solid #1e40af;'} border-radius: 50%; overflow: hidden; color: #1e40af; font-size: 22px; font-weight: 900; }
+            .logo-box img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
             .title { text-align: center; font-weight: 900; font-size: 20px; letter-spacing: 4px; margin: 18px 0; }
             .intro { font-size: 11px; line-height: 1.35; text-align: justify; margin-bottom: 16px; }
             table { width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 15px; }
@@ -792,21 +809,28 @@ const BudgetDashboard: React.FC = () => {
           </style>
         </head>
         <body>
+          <div id="plus-notice" class="plus-notice" onclick="fecharAvisoPlus()">
+            <div class="plus-notice-card" role="alertdialog" aria-modal="true" aria-labelledby="plus-notice-title" onclick="event.stopPropagation()">
+              <div style="margin:0 auto 14px;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#fff1f2;color:#e11d48;font-size:20px;">⚡</div>
+              <h2 id="plus-notice-title" style="margin:0;font-size:18px;">Assine o Plano Plus para usar essa função</h2>
+              <button type="button" onclick="fecharAvisoPlus()">Entendi</button>
+            </div>
+          </div>
           <div class="preview-toolbar">
             <button class="preview-action print" type="button" onclick="window.print()">Imprimir</button>
             <button class="preview-action accept ${orcamento.status?.toLocaleLowerCase('pt-BR') === 'aceito' ? 'accepted' : ''}" type="button" onclick="aceitarPedido(this)" ${orcamento.status?.toLocaleLowerCase('pt-BR') === 'aceito' ? 'disabled' : ''}>${orcamento.status?.toLocaleLowerCase('pt-BR') === 'aceito' ? 'Pedido aceito' : 'Aceitar pedido'}</button>
-            <button class="preview-action whatsapp" type="button" onclick="enviarOrcamentoPdf(this)">Enviar PDF pelo WhatsApp</button>
+            <button class="preview-action whatsapp" type="button" onclick="abrirConversaWhatsApp()">Conversar no WhatsApp</button>
           </div>
           <div id="orcamento-pdf" class="page-container">
             <div class="header">
               <div>
-                <div class="company-name">LOCAÇÃO DE ARTIGOS PARA FESTAS</div>
-                <div style="font-weight:900;font-size:12px;">Fone: 48 98412.3233</div>
-                <div style="font-size:10px;">Rua Bernardino Prudêncio de Amorim, 667, Jardim Janaina, Biguaçu, SC</div>
-                <div style="font-weight:900;margin-top:6px;font-size:16px;">CLAUDIA FESTAS</div>
+                <div class="company-name">${nomeEmpresa}</div>
+                <div style="font-weight:900;font-size:12px;">Contato: ${telefoneEmpresa}</div>
+                <div style="font-size:10px;">Endereço: ${enderecoEmpresa}</div>
+                <div style="font-size:10px;">CNPJ: ${cnpjEmpresa}</div>
                 <div style="font-size:9px;margin-top:2px;">${new Date().toLocaleString('pt-BR')}</div>
               </div>
-              <div class="logo-box"><img src="${logoImg}" alt="Logo"></div>
+              <div class="logo-box" aria-label="Logo ${nomeEmpresa}">${logoHTML}</div>
             </div>
             <div class="title">ORÇAMENTO</div>
             <div class="intro">
@@ -842,7 +866,7 @@ const BudgetDashboard: React.FC = () => {
             </table>
             <div class="obs"><strong>OBS:</strong> ${observacoesLimpas || ''}</div>
             <div class="dates">RESERVA: ${formatarDataBR(orcamento.reserva)}<br>DATA DO EVENTO: ${formatarDataBR(orcamento.evento)}<br>RETIRADA: ${formatarDataBR(orcamento.retirada)}</div>
-            <div class="signatures"><div class="sig">CLIENTE</div><div class="sig">CLAUDIA FESTAS</div></div>
+            <div class="signatures"><div class="sig">CLIENTE</div><div class="sig">${nomeEmpresa}</div></div>
           </div>
           <script>
             async function aceitarPedido(botao) {
@@ -869,9 +893,66 @@ const BudgetDashboard: React.FC = () => {
               }
             }
 
-            window.mostrarAvisoPlus = ${showPlusServiceModal.toString()};
-            function enviarOrcamentoPdf() {
-              window.mostrarAvisoPlus();
+            const planoPlusAtivo = ${PLAN_PLUS_ENABLED ? 'true' : 'false'};
+            const clienteTemTelefone = ${numeroWhatsAppCliente ? 'true' : 'false'};
+            const urlConversaWhatsApp = '${urlConversaWhatsApp}';
+            function fecharAvisoPlus() { document.getElementById('plus-notice').classList.remove('open'); }
+            function abrirConversaWhatsApp() {
+              if (!planoPlusAtivo) {
+                document.getElementById('plus-notice').classList.add('open');
+                return;
+              }
+              if (!clienteTemTelefone) { alert('Cadastre o telefone do cliente para abrir a conversa no WhatsApp.'); return; }
+              window.open(urlConversaWhatsApp, '_blank', 'noopener,noreferrer');
+            }
+
+            async function enviarOrcamentoPdf(botao) {
+              const textoOriginal = botao.textContent;
+              botao.disabled = true;
+              botao.textContent = 'Gerando PDF...';
+              const elemento = document.getElementById('orcamento-pdf');
+              const estiloOriginal = elemento ? elemento.getAttribute('style') : null;
+              try {
+                if (!elemento) throw new Error('Orçamento não encontrado para gerar o PDF.');
+                if (typeof window.html2canvas !== 'function' || !window.jspdf || !window.jspdf.jsPDF) throw new Error('Os recursos de PDF não foram carregados. Verifique sua internet.');
+                elemento.style.width = '195mm';
+                elemento.style.height = '278mm';
+                elemento.style.minHeight = '278mm';
+                elemento.style.maxHeight = '278mm';
+                elemento.style.overflow = 'hidden';
+                const nomeArquivo = 'Orcamento_' + String(orcamento.cliente).replace(/[^\p{L}\p{N}]+/gu, '_') + '.pdf';
+                const canvas = await window.html2canvas(elemento, { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, logging: false });
+                const documentoPdf = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+                documentoPdf.addImage(canvas.toDataURL('image/jpeg', 1), 'JPEG', 7.5, 9.5, 195, 278, undefined, 'FAST');
+                documentoPdf.setDrawColor(0, 0, 0);
+                documentoPdf.setLineWidth(0.4);
+                documentoPdf.rect(7.5, 9.5, 195, 278);
+                documentoPdf.setDisplayMode('fullpage', 'single', 'UseNone');
+                const blob = documentoPdf.output('blob');
+                const arquivo = new File([blob], nomeArquivo, { type: 'application/pdf' });
+                if (navigator.share && navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+                  await navigator.share({ files: [arquivo], title: 'Orçamento Gestão de Eventos', text: 'Orçamento - ${orcamento.cliente}' });
+                } else {
+                  const urlPdf = URL.createObjectURL(blob);
+                  const link = document.createElement('a');
+                  link.href = urlPdf;
+                  link.download = nomeArquivo;
+                  document.body.appendChild(link);
+                  link.click();
+                  link.remove();
+                  setTimeout(function () { URL.revokeObjectURL(urlPdf); }, 30000);
+                  alert('O PDF foi baixado. Abra o WhatsApp e anexe o arquivo na conversa do cliente.');
+                }
+              } catch (erro) {
+                if (erro && erro.name !== 'AbortError') alert(erro.message || 'Não foi possível gerar o PDF.');
+              } finally {
+                if (elemento) {
+                  if (estiloOriginal === null) elemento.removeAttribute('style');
+                  else elemento.setAttribute('style', estiloOriginal);
+                }
+                botao.disabled = false;
+                botao.textContent = textoOriginal;
+              }
             }
           </script>
         </body>
@@ -883,7 +964,7 @@ const BudgetDashboard: React.FC = () => {
   return (
     <div className="w-full animate-in fade-in duration-500">
       <div className="text-center mb-10">
-        <h1 className="text-3xl md:text-4xl font-black text-[#b24a2b] italic uppercase tracking-tighter">Orçamentos</h1>
+        <h1 className="text-3xl md:text-4xl font-black text-[var(--brand-600)] italic uppercase tracking-tighter">Orçamentos</h1>
         <p className="text-[10px] font-bold text-gray-600 uppercase tracking-[0.35em] mt-2">Propostas e valores em aberto</p>
       </div>
 
@@ -893,12 +974,12 @@ const BudgetDashboard: React.FC = () => {
           placeholder="PROCURAR ORÇAMENTO..."
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
-          className="w-full md:max-w-md px-6 py-4 bg-gray-50 border-2 border-gray-100 rounded-full text-xs text-center font-bold outline-none focus:border-[#b24a2b] transition-all"
+          className="w-full md:max-w-md px-6 py-4 bg-gray-50 border-2 border-gray-100 rounded-full text-xs text-center font-bold outline-none focus:border-[var(--brand-600)] transition-all"
         />
         <button
           type="button"
           onClick={abrirNovoOrcamento}
-          className="w-full md:w-auto px-6 py-4 bg-[#b24a2b] text-white rounded-full font-black uppercase text-xs tracking-widest shadow-lg hover:bg-[#943a20] active:scale-95 transition-all"
+          className="w-full md:w-auto px-6 py-4 bg-[var(--brand-600)] text-white rounded-full font-black uppercase text-xs tracking-widest shadow-lg hover:bg-[#943a20] active:scale-95 transition-all"
         >
           <i className="fa-solid fa-plus mr-2"></i>
           Novo Orçamento
@@ -934,7 +1015,7 @@ const BudgetDashboard: React.FC = () => {
                       </p>
                     </div>
                     {idExibicaoCliente && (
-                      <span className="rounded-full bg-white px-3 py-1.5 text-[10px] font-black uppercase tracking-wide text-[#b24a2b] shadow-sm ring-1 ring-orange-100">
+                      <span className="rounded-full bg-white px-3 py-1.5 text-[10px] font-black uppercase tracking-wide text-[var(--brand-600)] shadow-sm ring-1 ring-orange-100">
                         ID: {idExibicaoCliente}
                       </span>
                     )}
@@ -966,7 +1047,7 @@ const BudgetDashboard: React.FC = () => {
                 </button>
               </div>
               <div className="mt-5 border-t border-orange-100 pt-4">
-                <p className="text-2xl font-black text-[#b24a2b]">{formatarMoeda(orcamento.valor)}</p>
+                <p className="text-2xl font-black text-[var(--brand-600)]">{formatarMoeda(orcamento.valor)}</p>
                 {orcamento.adiantamento > 0 && (
                   <div className="mt-2 space-y-1 text-[11px] font-black uppercase">
                     <div className="flex justify-between text-blue-600">
@@ -1008,7 +1089,7 @@ const BudgetDashboard: React.FC = () => {
           >
             <div className="mb-8 flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-2xl font-black text-[#b24a2b] md:text-3xl">Cadastrar cliente e aceitar pedido</h2>
+                <h2 className="text-2xl font-black text-[var(--brand-600)] md:text-3xl">Cadastrar cliente e aceitar pedido</h2>
                 <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.25em] text-gray-600">
                   Complete os dados que faltam de {cadastroPendente.cliente}
                 </p>
@@ -1040,10 +1121,19 @@ const BudgetDashboard: React.FC = () => {
                   {rotulo}
                   <input
                     type="text"
+                    inputMode={campo === 'telefone' || campo === 'documento' ? 'numeric' : undefined}
+                    maxLength={campo === 'telefone' ? 15 : campo === 'documento' ? 18 : undefined}
                     required={obrigatorio}
                     value={dadosCadastroPendente[campo]}
-                    onChange={(event) => setDadosCadastroPendente((dados) => ({ ...dados, [campo]: event.target.value }))}
-                    className="w-full rounded-2xl border-2 border-gray-100 bg-gray-50 p-4 text-sm font-bold normal-case tracking-normal text-gray-800 outline-none transition-all focus:border-[#b24a2b] focus:bg-white"
+                    onChange={(event) => {
+                      const valor = campo === 'telefone'
+                        ? formatarTelefone(event.target.value)
+                        : campo === 'documento'
+                          ? formatarCpfCnpj(event.target.value)
+                          : event.target.value;
+                      setDadosCadastroPendente((dados) => ({ ...dados, [campo]: valor }));
+                    }}
+                    className="w-full rounded-2xl border-2 border-gray-100 bg-gray-50 p-4 text-sm font-bold normal-case tracking-normal text-gray-800 outline-none transition-all focus:border-[var(--brand-600)] focus:bg-white"
                   />
                 </label>
               ))}
@@ -1055,7 +1145,7 @@ const BudgetDashboard: React.FC = () => {
                   required
                   value={dadosCadastroPendente.idClient}
                   onChange={(event) => setDadosCadastroPendente((dados) => ({ ...dados, idClient: event.target.value }))}
-                  className="w-full rounded-2xl border-2 border-gray-100 bg-gray-50 p-4 text-sm font-bold tracking-normal text-gray-800 outline-none transition-all focus:border-[#b24a2b] focus:bg-white"
+                  className="w-full rounded-2xl border-2 border-gray-100 bg-gray-50 p-4 text-sm font-bold tracking-normal text-gray-800 outline-none transition-all focus:border-[var(--brand-600)] focus:bg-white"
                 />
               </label>
             </div>
@@ -1072,7 +1162,7 @@ const BudgetDashboard: React.FC = () => {
               <button
                 type="submit"
                 disabled={salvandoCadastroPendente}
-                className="flex-[2] rounded-2xl bg-[#b24a2b] p-4 text-xs font-black uppercase tracking-widest text-white shadow-lg transition-all hover:bg-[#943a20] disabled:bg-gray-300"
+                className="flex-[2] rounded-2xl bg-[var(--brand-600)] p-4 text-xs font-black uppercase tracking-widest text-white shadow-lg transition-all hover:bg-[#943a20] disabled:bg-gray-300"
               >
                 {salvandoCadastroPendente ? 'Finalizando...' : 'Finalizar pedido'}
               </button>
@@ -1100,8 +1190,8 @@ const BudgetDashboard: React.FC = () => {
                   }}
                   className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 ${
                     clienteAvulsoAtivo
-                      ? 'bg-[#b24a2b] text-white shadow-md'
-                      : 'bg-orange-50 text-[#b24a2b] hover:bg-orange-100'
+                      ? 'bg-[var(--brand-600)] text-white shadow-md'
+                      : 'bg-orange-50 text-[var(--brand-600)] hover:bg-orange-100'
                   }`}
                 >
                   <i className="fa-solid fa-user-pen"></i>
@@ -1111,23 +1201,27 @@ const BudgetDashboard: React.FC = () => {
 
               {clienteAvulsoAtivo ? (
                 <div className="rounded-2xl bg-orange-50/70 p-4 border border-orange-100">
-                  <p className="mb-3 text-[10px] font-black uppercase tracking-widest text-[#b24a2b]">Dados do cliente para este orçamento</p>
+                  <p className="mb-3 text-[10px] font-black uppercase tracking-widest text-[var(--brand-600)]">Dados do cliente para este orçamento</p>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <input
                       type="text"
+                      inputMode="numeric"
+                      maxLength={15}
                       required
                       placeholder="Nome do cliente"
                       value={clienteAvulso.nome}
                       onChange={(e) => setClienteAvulso({ ...clienteAvulso, nome: formatarNomeProprio(e.target.value) })}
-                      className="w-full p-3 bg-white border-2 border-orange-100 rounded-xl outline-none font-bold text-xs text-gray-700 focus:border-[#b24a2b]"
+                      className="w-full p-3 bg-white border-2 border-orange-100 rounded-xl outline-none font-bold text-xs text-gray-700 focus:border-[var(--brand-600)]"
                     />
                     <input
                       type="text"
+                      inputMode="numeric"
+                      maxLength={18}
                       required
                       placeholder="Telefone"
                       value={clienteAvulso.telefone}
                       onChange={(e) => setClienteAvulso({ ...clienteAvulso, telefone: formatarTelefone(e.target.value) })}
-                      className="w-full p-3 bg-white border-2 border-orange-100 rounded-xl outline-none font-bold text-xs text-gray-700 focus:border-[#b24a2b]"
+                      className="w-full p-3 bg-white border-2 border-orange-100 rounded-xl outline-none font-bold text-xs text-gray-700 focus:border-[var(--brand-600)]"
                     />
                     <input
                       type="text"
@@ -1135,14 +1229,14 @@ const BudgetDashboard: React.FC = () => {
                       placeholder="CPF ou CNPJ"
                       value={clienteAvulso.documento}
                       onChange={(e) => setClienteAvulso({ ...clienteAvulso, documento: formatarCpfCnpj(e.target.value) })}
-                      className="w-full p-3 bg-white border-2 border-orange-100 rounded-xl outline-none font-bold text-xs text-gray-700 focus:border-[#b24a2b]"
+                      className="w-full p-3 bg-white border-2 border-orange-100 rounded-xl outline-none font-bold text-xs text-gray-700 focus:border-[var(--brand-600)]"
                     />
                     <input
                       type="text"
                       placeholder={buscandoCep ? 'Buscando CEP...' : 'CEP'}
                       value={clienteAvulso.cep}
                       onChange={(e) => alterarCepClienteAvulso(e.target.value)}
-                      className="w-full p-3 bg-white border-2 border-orange-100 rounded-xl outline-none font-bold text-xs text-gray-700 focus:border-[#b24a2b]"
+                      className="w-full p-3 bg-white border-2 border-orange-100 rounded-xl outline-none font-bold text-xs text-gray-700 focus:border-[var(--brand-600)]"
                     />
                     <input
                       type="text"
@@ -1150,7 +1244,7 @@ const BudgetDashboard: React.FC = () => {
                       placeholder="Endereço"
                       value={clienteAvulso.endereco}
                       onChange={(e) => setClienteAvulso({ ...clienteAvulso, endereco: formatarNomeProprio(e.target.value) })}
-                      className="w-full p-3 bg-white border-2 border-orange-100 rounded-xl outline-none font-bold text-xs text-gray-700 focus:border-[#b24a2b]"
+                      className="w-full p-3 bg-white border-2 border-orange-100 rounded-xl outline-none font-bold text-xs text-gray-700 focus:border-[var(--brand-600)]"
                     />
                     {clienteAvulso.documento.replace(/\D/g, '').length > 11 && (
                       <input
@@ -1158,7 +1252,7 @@ const BudgetDashboard: React.FC = () => {
                         placeholder="Nome fantasia"
                         value={clienteAvulso.nomeFantasia}
                         onChange={(e) => setClienteAvulso({ ...clienteAvulso, nomeFantasia: formatarNomeProprio(e.target.value) })}
-                        className="w-full p-3 bg-white border-2 border-orange-100 rounded-xl outline-none font-bold text-xs text-gray-700 focus:border-[#b24a2b]"
+                        className="w-full p-3 bg-white border-2 border-orange-100 rounded-xl outline-none font-bold text-xs text-gray-700 focus:border-[var(--brand-600)]"
                       />
                     )}
                     <input
@@ -1167,7 +1261,7 @@ const BudgetDashboard: React.FC = () => {
                       placeholder="Bairro"
                       value={clienteAvulso.bairro}
                       onChange={(e) => setClienteAvulso({ ...clienteAvulso, bairro: formatarNomeProprio(e.target.value) })}
-                      className="w-full p-3 bg-white border-2 border-orange-100 rounded-xl outline-none font-bold text-xs text-gray-700 focus:border-[#b24a2b]"
+                      className="w-full p-3 bg-white border-2 border-orange-100 rounded-xl outline-none font-bold text-xs text-gray-700 focus:border-[var(--brand-600)]"
                     />
                     <input
                       type="text"
@@ -1175,7 +1269,7 @@ const BudgetDashboard: React.FC = () => {
                       placeholder="Município"
                       value={clienteAvulso.municipio}
                       onChange={(e) => setClienteAvulso({ ...clienteAvulso, municipio: formatarNomeProprio(e.target.value) })}
-                      className="w-full p-3 bg-white border-2 border-orange-100 rounded-xl outline-none font-bold text-xs text-gray-700 focus:border-[#b24a2b]"
+                      className="w-full p-3 bg-white border-2 border-orange-100 rounded-xl outline-none font-bold text-xs text-gray-700 focus:border-[var(--brand-600)]"
                     />
                     <input
                       type="text"
@@ -1183,14 +1277,14 @@ const BudgetDashboard: React.FC = () => {
                       placeholder="Número da casa"
                       value={clienteAvulso.numero}
                       onChange={(e) => setClienteAvulso({ ...clienteAvulso, numero: e.target.value })}
-                      className="w-full p-3 bg-white border-2 border-orange-100 rounded-xl outline-none font-bold text-xs text-gray-700 focus:border-[#b24a2b]"
+                      className="w-full p-3 bg-white border-2 border-orange-100 rounded-xl outline-none font-bold text-xs text-gray-700 focus:border-[var(--brand-600)]"
                     />
                     <input
                       type="text"
                       placeholder="Complemento: casa 1, salão 1..."
                       value={clienteAvulso.complemento}
                       onChange={(e) => setClienteAvulso({ ...clienteAvulso, complemento: formatarNomeProprio(e.target.value) })}
-                      className="w-full md:col-span-2 p-3 bg-white border-2 border-orange-100 rounded-xl outline-none font-bold text-xs text-gray-700 focus:border-[#b24a2b]"
+                      className="w-full md:col-span-2 p-3 bg-white border-2 border-orange-100 rounded-xl outline-none font-bold text-xs text-gray-700 focus:border-[var(--brand-600)]"
                     />
                   </div>
                 </div>
@@ -1201,13 +1295,13 @@ const BudgetDashboard: React.FC = () => {
                     placeholder="Pesquisar cliente por nome ou ID..."
                     value={buscaCliente}
                     onChange={(e) => setBuscaCliente(e.target.value)}
-                    className="w-full p-3 bg-white border-2 border-gray-100 rounded-2xl outline-none font-bold text-xs text-gray-600 focus:border-[#b24a2b]"
+                    className="w-full p-3 bg-white border-2 border-gray-100 rounded-2xl outline-none font-bold text-xs text-gray-600 focus:border-[var(--brand-600)]"
                   />
                   <select
                     required={!clienteAvulsoAtivo}
                     value={novoOrcamento.cliente}
                     onChange={(e) => setNovoOrcamento({ ...novoOrcamento, cliente: e.target.value })}
-                    className="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl outline-none font-bold text-sm text-gray-700 focus:border-[#b24a2b]"
+                    className="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl outline-none font-bold text-sm text-gray-700 focus:border-[var(--brand-600)]"
                   >
                     <option value="">Selecione o cliente...</option>
                     {clientesFiltrados.map((cliente) => (
@@ -1238,14 +1332,14 @@ const BudgetDashboard: React.FC = () => {
                           minHeight: '48px',
                           borderRadius: '12px',
                           borderWidth: '2px',
-                          borderColor: estado.isFocused ? '#b24a2b' : '#f3f4f6',
+                          borderColor: estado.isFocused ? 'var(--brand-600)' : '#f3f4f6',
                           boxShadow: 'none'
                         }),
                         menu: (base) => ({ ...base, zIndex: 60 }),
                         option: (base, estado) => ({
                           ...base,
                           fontWeight: 700,
-                          backgroundColor: estado.isSelected ? '#b24a2b' : estado.isFocused ? '#fff1eb' : '#ffffff',
+                          backgroundColor: estado.isSelected ? 'var(--brand-600)' : estado.isFocused ? '#fff1eb' : '#ffffff',
                           color: estado.isSelected ? '#ffffff' : '#374151'
                         })
                       }}
@@ -1268,7 +1362,7 @@ const BudgetDashboard: React.FC = () => {
                       min="1"
                       value={linha.quantidade}
                       onChange={(e) => atualizarProduto(index, 'quantidade', parseInt(e.target.value, 10) || 1)}
-                      className="w-full md:w-24 p-3 bg-white border-2 border-gray-100 rounded-xl outline-none font-black text-xs text-center focus:border-[#b24a2b]"
+                      className="w-full md:w-24 p-3 bg-white border-2 border-gray-100 rounded-xl outline-none font-black text-xs text-center focus:border-[var(--brand-600)]"
                     />
                     {produtosSelecionados.length > 1 && (
                       <button
@@ -1285,7 +1379,7 @@ const BudgetDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={adicionarProduto}
-                  className="text-[#b24a2b] font-black text-[10px] uppercase tracking-widest hover:opacity-70"
+                  className="text-[var(--brand-600)] font-black text-[10px] uppercase tracking-widest hover:opacity-70"
                 >
                   + Adicionar outro produto
                 </button>
@@ -1299,7 +1393,7 @@ const BudgetDashboard: React.FC = () => {
                     required
                     value={novoOrcamento.reserva}
                     onChange={(e) => setNovoOrcamento({ ...novoOrcamento, reserva: e.target.value })}
-                    className="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl outline-none font-bold text-sm focus:border-[#b24a2b]"
+                    className="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl outline-none font-bold text-sm focus:border-[var(--brand-600)]"
                   />
                 </div>
                 <div>
@@ -1309,7 +1403,7 @@ const BudgetDashboard: React.FC = () => {
                     required
                     value={novoOrcamento.evento}
                     onChange={(e) => setNovoOrcamento({ ...novoOrcamento, evento: e.target.value })}
-                    className="w-full p-4 bg-orange-50 border-2 border-orange-100 rounded-2xl outline-none font-bold text-sm focus:border-[#b24a2b]"
+                    className="w-full p-4 bg-orange-50 border-2 border-orange-100 rounded-2xl outline-none font-bold text-sm focus:border-[var(--brand-600)]"
                   />
                 </div>
                 <div>
@@ -1319,7 +1413,7 @@ const BudgetDashboard: React.FC = () => {
                     required
                     value={novoOrcamento.retirada}
                     onChange={(e) => setNovoOrcamento({ ...novoOrcamento, retirada: e.target.value })}
-                    className="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl outline-none font-bold text-sm focus:border-[#b24a2b]"
+                    className="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl outline-none font-bold text-sm focus:border-[var(--brand-600)]"
                   />
                 </div>
               </div>
@@ -1327,7 +1421,7 @@ const BudgetDashboard: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="text-[9px] font-black text-gray-600 uppercase tracking-widest ml-3 mb-2 block">Taxa de entrega</label>
-                  <input type="number" step="0.01" min="0" value={novoOrcamento.taxaEntrega} onChange={(e) => setNovoOrcamento({ ...novoOrcamento, taxaEntrega: e.target.value })} className="w-full p-4 bg-white border-2 border-gray-200 rounded-2xl outline-none font-black text-xl text-gray-700 focus:border-[#b24a2b]" placeholder="R$ 0,00" />
+                  <input type="number" step="0.01" min="0" value={novoOrcamento.taxaEntrega} onChange={(e) => setNovoOrcamento({ ...novoOrcamento, taxaEntrega: e.target.value })} className="w-full p-4 bg-white border-2 border-gray-200 rounded-2xl outline-none font-black text-xl text-gray-700 focus:border-[var(--brand-600)]" placeholder="R$ 0,00" />
                 </div>
                 <div>
                   <label className="text-[9px] font-black text-red-500 uppercase tracking-widest ml-3 mb-2 block">Desconto</label>
@@ -1335,7 +1429,7 @@ const BudgetDashboard: React.FC = () => {
                 </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="w-full p-4 bg-orange-50 border-2 border-orange-100 rounded-2xl text-[#b24a2b]">
+                <div className="w-full p-4 bg-orange-50 border-2 border-orange-100 rounded-2xl text-[var(--brand-600)]">
                   <span className="block text-[9px] font-black uppercase tracking-widest text-orange-400">Valor total</span>
                   <strong className="text-xl font-black">{formatarMoeda(calcularTotalOrcamento())}</strong>
                 </div>
@@ -1363,7 +1457,7 @@ const BudgetDashboard: React.FC = () => {
                       const novoAdiantamento = Math.max(0, calcularTotalOrcamento() - novoSaldo);
                       setNovoOrcamento({ ...novoOrcamento, adiantamento: String(novoAdiantamento) });
                     }}
-                    className="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl outline-none font-black text-xl text-gray-700 focus:border-[#b24a2b]"
+                    className="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl outline-none font-black text-xl text-gray-700 focus:border-[var(--brand-600)]"
                   />
                 </div>
               </div>
@@ -1372,7 +1466,7 @@ const BudgetDashboard: React.FC = () => {
                 placeholder="Observações do orçamento..."
                 value={novoOrcamento.observacoes}
                 onChange={(e) => setNovoOrcamento({ ...novoOrcamento, observacoes: e.target.value })}
-                className="w-full min-h-[110px] p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl outline-none font-bold text-sm resize-none focus:border-[#b24a2b]"
+                className="w-full min-h-[110px] p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl outline-none font-bold text-sm resize-none focus:border-[var(--brand-600)]"
               />
             </div>
 
@@ -1387,7 +1481,7 @@ const BudgetDashboard: React.FC = () => {
               <button
                 type="submit"
                 disabled={salvando}
-                className="flex-1 p-4 bg-[#b24a2b] text-white rounded-2xl font-black uppercase text-[10px] tracking-widest shadow-lg hover:bg-[#943a20] disabled:opacity-60 disabled:cursor-not-allowed"
+                className="flex-1 p-4 bg-[var(--brand-600)] text-white rounded-2xl font-black uppercase text-[10px] tracking-widest shadow-lg hover:bg-[#943a20] disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {salvando ? 'Salvando...' : orcamentoEmEdicaoId ? 'Atualizar' : 'Salvar'}
               </button>
@@ -1400,3 +1494,5 @@ const BudgetDashboard: React.FC = () => {
 };
 
 export default BudgetDashboard;
+
+

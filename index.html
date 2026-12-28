@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Claudia Festas | Gestão Inteligente</title>
+    <title>Gestão de Eventos | Gestão Inteligente</title>
     
     <link rel="icon" href="data:,">
     
@@ -18,8 +18,20 @@
         theme: {
           extend: {
             colors: {
+              orange: {
+                50: 'var(--brand-50)',
+                100: 'var(--brand-100)',
+                200: 'var(--brand-200)',
+                300: 'var(--brand-300)',
+                400: 'var(--brand-400)',
+                500: 'var(--brand-500)',
+                600: 'var(--brand-600)',
+                700: 'var(--brand-700)',
+                800: 'var(--brand-800)',
+                900: 'var(--brand-900)'
+              },
               brand: {
-                primary: '#B24D2D', // Terracota
+                primary: 'var(--brand-600)', // Terracota
                 secondary: '#F7E7D9', // Creme
                 accent: '#F2C6B4'
               }
@@ -29,17 +41,6 @@
         }
       }
     </script>
-
-    <script type="importmap">
-    {
-      "imports": {
-        "react/": "https://esm.sh/react@^19.2.3/",
-        "react": "https://esm.sh/react@^19.2.3",
-        "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
-        "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@^2.89.0"
-      }
-    }
-    </script>
   </head>
   <body class="bg-brand-secondary text-slate-800 antialiased font-sans">
     <div id="root"></div>
@@ -47,3 +48,4 @@
     <script type="module" src="./index.tsx"></script>
   </body>
 </html>
+

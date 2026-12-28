@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { db } from '../services/supabase';
+﻿import React, { useEffect, useState } from 'react';
+import { db } from '../services/localStore';
 
 interface InventoryHistoryProps {
   clientId?: number | null;
@@ -80,7 +80,7 @@ const InventoryHistory: React.FC<InventoryHistoryProps> = ({ clientId, onBack })
       janela.document.write(`
         <html>
           <head>
-            <title>Contrato - Claudia Festas</title>
+            <title>Contrato - Gestão de Eventos</title>
             <style>
               body { font-family: Arial, sans-serif; padding: 20px; font-size: 12px; line-height: 1.4; color: #000; }
               .header { text-align: center; margin-bottom: 10px; }
@@ -100,8 +100,8 @@ const InventoryHistory: React.FC<InventoryHistoryProps> = ({ clientId, onBack })
               <h1>LOCAÇÃO DE ARTIGOS PARA FESTAS</h1>
             </div>
             <div class="contact-info">
-              Fone: 48 98412.3233<br>
-              Rua Bernardino Prudêncio de Amorim, 667, Jardim Janaína, Biguaçu, SC
+              Contato: ______________________________<br>
+              Endereço: ______________________________________________
             </div>
             <div class="contract-title">CONTRATO</div>
             
@@ -111,7 +111,7 @@ const InventoryHistory: React.FC<InventoryHistoryProps> = ({ clientId, onBack })
             </div>
 
             <p style="text-align: justify;">
-              Este instrumento particular, abaixo assinado, LOCADORA CLAUDIA FESTAS, CNPJ 29.639.830.0001.45 e como locatário, tem ajustado o presente contrato de locação dos equipamentos e utensílios (denominados diante descritos, sobre as cláusulas e condições seguintes). Os bens a que se refere o presente contrato, todos de propriedade da LOCADORA, são:
+              Este instrumento particular, abaixo assinado, LOCADORA GESTÃO DE EVENTOS, CNPJ __.___.___/____-__ e como locatário, tem ajustado o presente contrato de locação dos equipamentos e utensílios (denominados diante descritos, sobre as cláusulas e condições seguintes). Os bens a que se refere o presente contrato, todos de propriedade da LOCADORA, são:
             </p>
 
             <strong>DESCRIÇÃO DO BEM</strong>
@@ -139,8 +139,8 @@ const InventoryHistory: React.FC<InventoryHistoryProps> = ({ clientId, onBack })
               </tbody>
             </table>
 
-            <div class="clause"><strong>Cláusula 1ª.</strong> O presente contrato tem como utensílios para a festa, todas em bom estado de conservação e limpeza, de propriedade da LOCADORA, que serão locadas ao (à) LOCATÁRIO (a).</div>
-            <div class="clause"><strong>Cláusula 2ª.</strong> É vedado ao (à) LOCATÁRIO (a) transferir, sublocar, ceder ou emprestar os bens ora locados a terceiros.</div>
+            <div class="clause"><strong>Cláusula 1ª.</strong> O presente contrato tem como utensílios para a festa, todas em bom estado de conservação e limpeza, de propriedade da LOCADORA, que serão locadas ao ( ) LOCATÁRIO (a).</div>
+            <div class="clause"><strong>Cláusula 2ª.</strong> É vedado ao ( ) LOCATÁRIO (a) transferir, sublocar, ceder ou emprestar os bens ora locados a terceiros.</div>
             <div class="clause"><strong>Cláusula 3ª.</strong> A locação terá duração conforme data abaixo descrita quando os bens serão entregues pelo (a) LOCADOR (A) no endereço indicado pelo (a) LOCATÁRIO, e finalizando no dia combinada abaixo quando os bens serão retirados pelo (a) LOCADOR (a).</div>
             <div class="clause"><strong>Cláusula 4ª.</strong> A LOCADORA se isenta de qualquer erro de manuseio do usuário LOCATÁRIO, que venha acarretar acidentes durante a locação.</div>
             <div class="clause"><strong>Cláusula 5ª.</strong> <strong>Na quebra de utensílios será cobrado. (Mesa R$80,00 - cadeira R$ 45,00 - prato R$ 15,00 - talher unid. R$ 8,00 - taça R$ 10,00 - toalha Oxford 1,50mt. R$ 25,00 - toalha Oxford 2,80mt. 35,00 - toalha amas. 2,80mt R$ 25,00.</strong> (Outros produtos serão avaliados o valor)</div>
@@ -152,7 +152,7 @@ const InventoryHistory: React.FC<InventoryHistoryProps> = ({ clientId, onBack })
             </div>
 
             <div class="footer-signature">
-              <div class="signature-box">CLAUDIA FESTAS</div>
+              <div class="signature-box">GESTÃO DE EVENTOS</div>
               <div class="signature-box">LOCATÁRIO</div>
             </div>
 
@@ -180,9 +180,9 @@ const InventoryHistory: React.FC<InventoryHistoryProps> = ({ clientId, onBack })
 
     janela.document.write(`
       <html>
-        <head><title>Romaneio</title><style>body { font-family: sans-serif; padding: 20px; }.header { text-align: center; border-bottom: 2px solid #b24a2b; padding-bottom: 10px; margin-bottom: 20px; }table { width: 100%; border-collapse: collapse; margin-top: 20px; }th, td { border: 1px solid #000; padding: 12px; }</style></head>
+        <head><title>Romaneio</title><style>body { font-family: sans-serif; padding: 20px; }.header { text-align: center; border-bottom: 2px solid var(--brand-600); padding-bottom: 10px; margin-bottom: 20px; }table { width: 100%; border-collapse: collapse; margin-top: 20px; }th, td { border: 1px solid #000; padding: 12px; }</style></head>
         <body>
-          <div class="header"><h1 style="color: #b24a2b; margin: 0;">CLAUDIA FESTAS</h1><p>ROMANEIO DE CARGA / CONFERÊNCIA</p></div>
+          <div class="header"><h1 style="color: var(--brand-600); margin: 0;">GESTÃO DE EVENTOS</h1><p>ROMANEIO DE CARGA / CONFERÊNCIA</p></div>
           <p><strong>CLIENTE:</strong> ${pedido.nomeCliente.toUpperCase()}</p>
           <p><strong>DATA:</strong> ${new Date(pedido.data_evento).toLocaleDateString('pt-BR')}</p>
           <table><thead><tr style="background: #eee;"><th>OK</th><th>QTD</th><th>DESCRIÇÃO</th></tr></thead><tbody>${linhas}</tbody></table>
@@ -204,17 +204,17 @@ const InventoryHistory: React.FC<InventoryHistoryProps> = ({ clientId, onBack })
         total += sub;
         return `<tr><td style="border:1px solid #000;padding:8px;text-align:center;">${i.quantidade}</td><td style="border:1px solid #000;padding:8px;">${i.item.toUpperCase()}</td><td style="border:1px solid #000;padding:8px;text-align:center;">R$ ${sub.toFixed(2).replace('.',',')}</td></tr>`;
       }).join('') || '';
-      janela.document.write(`<html><body style="font-family:sans-serif;padding:30px;"><div style="text-align:center;border-bottom:2px solid #b24a2b;"><h1>CLAUDIA FESTAS</h1></div><h2>NOTA DE PEDIDO</h2><p><strong>CLIENTE:</strong> ${pedido.nomeCliente}</p><table><thead><tr style="background:#eee;"><th>QTD</th><th>ITEM</th><th>SUBTOTAL</th></tr></thead><tbody>${linhas}</tbody></table><h3>TOTAL: R$ ${(total + 20).toFixed(2).replace('.',',')}</h3><script>window.onload=()=>{window.print();setTimeout(()=>window.close(),500);};</script></body></html>`);
+      janela.document.write(`<html><body style="font-family:sans-serif;padding:30px;"><div style="text-align:center;border-bottom:2px solid var(--brand-600);"><h1>GESTÃO DE EVENTOS</h1></div><h2>NOTA DE PEDIDO</h2><p><strong>CLIENTE:</strong> ${pedido.nomeCliente}</p><table><thead><tr style="background:#eee;"><th>QTD</th><th>ITEM</th><th>SUBTOTAL</th></tr></thead><tbody>${linhas}</tbody></table><h3>TOTAL: R$ ${(total + 20).toFixed(2).replace('.',',')}</h3><script>window.onload=()=>{window.print();setTimeout(()=>window.close(),500);};</script></body></html>`);
       janela.document.close();
     } catch (e) { janela.close(); }
   };
 
-  if (loading) return <div className="text-center p-20 font-bold text-[#b24a2b] animate-pulse">CARREGANDO PEDIDOS...</div>;
+  if (loading) return <div className="text-center p-20 font-bold text-[var(--brand-600)] animate-pulse">CARREGANDO PEDIDOS...</div>;
 
   return (
     <div className="max-w-6xl mx-auto p-4 animate-in fade-in duration-500">
       <header className="mb-10 flex justify-between items-center border-b border-gray-100 pb-6">
-        <h1 className="text-3xl font-black italic text-gray-900">Gestão de <span className="text-[#b24a2b]">Pedidos</span></h1>
+        <h1 className="text-3xl font-black italic text-gray-900">Gestão de <span className="text-[var(--brand-600)]">Pedidos</span></h1>
         {onBack && <button onClick={onBack} className="bg-gray-100 p-3 px-6 rounded-2xl font-bold text-sm transition-all hover:bg-gray-200">Voltar</button>}
       </header>
 
@@ -226,7 +226,7 @@ const InventoryHistory: React.FC<InventoryHistoryProps> = ({ clientId, onBack })
             <div key={index} className="bg-white p-6 rounded-[32px] border border-gray-100 shadow-sm flex flex-col md:flex-row justify-between items-center group hover:shadow-md transition-all shadow-xl">
               <div className="flex-1">
                 <div className="flex items-center gap-3 mb-3">
-                  <span className="bg-orange-100 text-[#b24a2b] text-[10px] font-black px-3 py-1 rounded-full">
+                  <span className="bg-orange-100 text-[var(--brand-600)] text-[10px] font-black px-3 py-1 rounded-full">
                     EVENTO: {new Date(pedido.data_evento).toLocaleDateString('pt-BR')}
                   </span>
                 </div>
@@ -252,14 +252,14 @@ const InventoryHistory: React.FC<InventoryHistoryProps> = ({ clientId, onBack })
 
                 <button 
                   onClick={() => emitirRomaneio(pedido)} 
-                  className="bg-[#b24a2b] text-white p-3 px-5 rounded-2xl font-black text-[10px] uppercase shadow-lg hover:scale-105 transition-all flex items-center gap-2"
+                  className="bg-[var(--brand-600)] text-white p-3 px-5 rounded-2xl font-black text-[10px] uppercase shadow-lg hover:scale-105 transition-all flex items-center gap-2"
                 >
                   <i className="fa-solid fa-truck-ramp-box"></i> GERAR ROMANEIO
                 </button>
 
                 <button 
                   onClick={() => imprimirPedido(pedido)} 
-                  className="bg-[#b24a2b] text-white p-3 px-5 rounded-2xl font-black text-[10px] uppercase shadow-lg hover:scale-105 transition-all flex items-center gap-2"
+                  className="bg-[var(--brand-600)] text-white p-3 px-5 rounded-2xl font-black text-[10px] uppercase shadow-lg hover:scale-105 transition-all flex items-center gap-2"
                 >
                   <i className="fa-solid fa-print"></i> NOTA ÚNICA
                 </button>
@@ -273,3 +273,4 @@ const InventoryHistory: React.FC<InventoryHistoryProps> = ({ clientId, onBack })
 };
 
 export default InventoryHistory;
+

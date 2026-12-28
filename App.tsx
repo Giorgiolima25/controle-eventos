@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { Screen } from './types';
-import Sidebar from './components/Sidebar';
+﻿import React, { useState, useEffect, useRef } from 'react';
+import { ActiveUserPresence, Screen } from './types';
+import Sidebar, { getSidebarTheme } from './components/Sidebar';
 import CustomerRegistration from './components/CustomerRegistration';
 import CustomerList from './components/CustomerList';
 import ReservationForm from './components/ReservationForm';
@@ -10,8 +10,22 @@ import InventoryHistory from './components/InventoryHistory';
 import OrderManagement from './components/OrderManagement'; 
 import Catalog from './components/Catalog'; 
 import BudgetDashboard from './components/BudgetDashboard';
-import { db } from './services/supabase';
-import { useEscapeClose } from './services/useEscapeClose';
+import { db } from './services/localStore';
+import {
+  CompanyProfile,
+  formatCompanyCep,
+  formatCompanyDocument,
+  formatCompanyPhone,
+  getCompanyProfile,
+  saveCompanyProfile
+} from './services/companyProfile';
+
+const ACCESS_PASSWORD_STORAGE_KEY = 'gestao_eventos_access_password';
+const LOGOUT_PASSWORD_STORAGE_KEY = 'gestao_eventos_logout_password';
+const DEFAULT_ACCESS_PASSWORD = '123456';
+const DEFAULT_LOGOUT_PASSWORD = '123456';
+const AVISO_EXIBICOES_STORAGE_KEY = 'gestao_eventos_aviso_manutencao_180_exibicoes';
+const MAX_AVISO_EXIBICOES = 10;
 
 const formatarTextoComoNomeProprio = (valor: string) =>
   valor
@@ -50,7 +64,6 @@ const App: React.FC = () => {
   
   // --- ESTADOS DO CALENDÁRIO ---
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
-  useEscapeClose(isCalendarOpen, () => setIsCalendarOpen(false));
   const [selectedDate, setSelectedDate] = useState(''); // Data selecionada (YYYY-MM-DD)
   const [allReservations, setAllReservations] = useState<any[]>([]); 
   
@@ -58,14 +71,52 @@ const App: React.FC = () => {
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
 
-
+  // ESTADOS DE SEGURANÇA
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAvisoOpen, setIsAvisoOpen] = useState(false);
+  const avisoContabilizadoRef = useRef(false);
   useEffect(() => {
-    localStorage.removeItem('claudia_access_password');
-    localStorage.removeItem('claudia_logout_password');
-    localStorage.removeItem('claudia_force_logout');
-    sessionStorage.removeItem('claudia_auth');
-    if (window.matchMedia('(max-width: 767px)').matches) setIsSidebarOpen(true);
-  }, []);
+    const abrirMenuNoCelular = () => {
+      if (isAuthenticated && window.matchMedia('(max-width: 767px)').matches) {
+        setIsSidebarOpen(true);
+      }
+    };
+    abrirMenuNoCelular();
+    window.addEventListener('pageshow', abrirMenuNoCelular);
+    return () => window.removeEventListener('pageshow', abrirMenuNoCelular);
+  }, [isAuthenticated]);
+  const [passwordInput, setPasswordInput] = useState('');
+  const [error, setError] = useState(false);
+  const [loginAttempt, setLoginAttempt] = useState(0);
+  const [showPassword, setShowPassword] = useState(false);
+  const [isZooming, setIsZooming] = useState(false);
+  const [activeUsers, setActiveUsers] = useState(0);
+  const [activeUserDetails, setActiveUserDetails] = useState<ActiveUserPresence[]>([]);
+  const [isLoginPresenceOpen, setIsLoginPresenceOpen] = useState(false);
+  const [logoutMessage, setLogoutMessage] = useState('');
+  const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [isCompanyDataOpen, setIsCompanyDataOpen] = useState(false);
+  const [isPasswordSettingsOpen, setIsPasswordSettingsOpen] = useState(false);
+  const [adminPasswordInput, setAdminPasswordInput] = useState('');
+  const [adminPasswordError, setAdminPasswordError] = useState(false);
+  const [companyProfile, setCompanyProfile] = useState<CompanyProfile>(() => getCompanyProfile());
+  const [companyCepStatus, setCompanyCepStatus] = useState('');
+  const [accessPassword, setAccessPassword] = useState(() => localStorage.getItem(ACCESS_PASSWORD_STORAGE_KEY) || DEFAULT_ACCESS_PASSWORD);
+  const [logoutPassword, setLogoutPassword] = useState(() => localStorage.getItem(LOGOUT_PASSWORD_STORAGE_KEY) || DEFAULT_LOGOUT_PASSWORD);
+  const [adminAccessPassword, setAdminAccessPassword] = useState(accessPassword);
+  const [adminLogoutPassword, setAdminLogoutPassword] = useState(logoutPassword);
+  const [showAdminAccessPassword, setShowAdminAccessPassword] = useState(false);
+  const [showAdminLogoutPassword, setShowAdminLogoutPassword] = useState(false);
+  const presenceChannelRef = useRef<any>(null);
+  const [presenceSessionId] = useState(() => {
+    if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+      return crypto.randomUUID();
+    }
+
+    return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  });
+  const currentTheme = getSidebarTheme();
+
   useEffect(() => {
     const aplicarCapitalizacaoGlobal = (event: Event) => {
       const campo = event.target;
@@ -93,8 +144,279 @@ const App: React.FC = () => {
     return () => document.removeEventListener('input', aplicarCapitalizacaoGlobal, true);
   }, []);
 
-  const isCatalogRoute = window.location.pathname === '/catalogo';
+  const isCatalogRoute = window.location.pathname === '/catalogo' || window.location.pathname === '/loja';
+  const isLocalProgrammerAccess =
+    ['localhost', '127.0.0.1'].includes(window.location.hostname) &&
+    window.location.port === '3000';
 
+  useEffect(() => {
+    if (!isAuthenticated || isCatalogRoute || avisoContabilizadoRef.current) return;
+
+    avisoContabilizadoRef.current = true;
+    const totalExibicoes = Number.parseInt(
+      localStorage.getItem(AVISO_EXIBICOES_STORAGE_KEY) || '0',
+      10
+    );
+
+    if (totalExibicoes < MAX_AVISO_EXIBICOES) {
+      localStorage.setItem(AVISO_EXIBICOES_STORAGE_KEY, String(totalExibicoes + 1));
+      setIsAvisoOpen(true);
+    }
+  }, [isAuthenticated, isCatalogRoute]);
+
+  const getDeviceInfo = () => {
+    const userAgent = navigator.userAgent || '';
+    const platform = navigator.platform || '';
+    const mobilePattern = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i;
+
+    let device = mobilePattern.test(userAgent) ? 'Celular' : 'Computador';
+    let system = 'Navegador';
+
+    if (/Windows/i.test(userAgent) || /Win/i.test(platform)) {
+      device = 'Computador';
+      system = 'Windows';
+    } else if (/Android/i.test(userAgent)) {
+      device = 'Celular';
+      system = 'Android';
+    } else if (/iPhone|iPad|iPod/i.test(userAgent)) {
+      device = 'Celular';
+      system = 'iOS';
+    } else if (/Mac/i.test(userAgent) || /Mac/i.test(platform)) {
+      device = 'Computador';
+      system = 'Mac';
+    } else if (/Linux/i.test(userAgent) || /Linux/i.test(platform)) {
+      system = 'Linux';
+    }
+
+    return { device, platform: system };
+  };
+
+  const getUserCity = async () => {
+    if (!('geolocation' in navigator)) {
+      return 'Local nao disponivel';
+    }
+
+    try {
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: false,
+          timeout: 5000,
+          maximumAge: 10 * 60 * 1000
+        });
+      });
+
+      const { latitude, longitude } = position.coords;
+      const response = await fetch(
+        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=pt`
+      );
+      const data = await response.json();
+      const city = data.city || data.locality || data.principalSubdivision;
+      const state = data.principalSubdivisionCode || data.principalSubdivision;
+
+      if (city && state) return `${city}, ${String(state).replace(/^BR-/, '')}`;
+      if (city) return city;
+      return 'Local encontrado';
+    } catch {
+      return 'Local nao autorizado';
+    }
+  };
+
+  const handleLogout = (message = '') => {
+    sessionStorage.removeItem('gestao_eventos_auth');
+    setIsAuthenticated(false);
+    setIsSidebarOpen(false);
+    setIsCalendarOpen(false);
+    setIsLoginPresenceOpen(false);
+    setPasswordInput('');
+    setError(false);
+    setCurrentScreen('PEDIDOS');
+    setLogoutMessage(message);
+    presenceChannelRef.current?.untrack();
+  };
+
+  const handleLogoutSession = async (sessionId: string) => {
+    const password = window.prompt('Digite a senha para deslogar usuarios:');
+    if (password !== logoutPassword) {
+      alert('Senha para deslogar usuarios incorreta.');
+      return;
+    }
+
+    if (sessionId === presenceSessionId) {
+      handleLogout('Sessao encerrada. Faca login novamente.');
+      return;
+    }
+
+    await presenceChannelRef.current?.send({
+      type: 'broadcast',
+      event: 'force-logout',
+      payload: { targetSessionId: sessionId }
+    });
+    localStorage.setItem('gestao_eventos_force_logout', JSON.stringify({
+      targetSessionId: sessionId,
+      createdAt: Date.now()
+    }));
+  };
+
+  const handleOpenAdmin = () => {
+    setAdminPasswordInput('');
+    setAdminPasswordError(false);
+    setIsAdminOpen(true);
+  };
+
+  const handleConfirmAdminAccess = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (adminPasswordInput !== accessPassword) {
+      setAdminPasswordError(true);
+      return;
+    }
+    setCompanyProfile(getCompanyProfile());
+    setAdminPasswordInput('');
+    setAdminPasswordError(false);
+    setIsAdminOpen(false);
+    setIsCompanyDataOpen(true);
+  };
+
+  const handleOpenPasswordSettings = () => {
+    setAdminAccessPassword(accessPassword);
+    setAdminLogoutPassword(logoutPassword);
+    setIsPasswordSettingsOpen(true);
+  };
+
+  const handleSaveCompanyProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    saveCompanyProfile(companyProfile);
+    setIsCompanyDataOpen(false);
+    alert('Dados da empresa salvos. Eles serão usados nos contratos e orçamentos.');
+  };
+
+  const handleCompanyCepChange = async (value: string) => {
+    const cep = formatCompanyCep(value);
+    setCompanyProfile((current) => ({ ...current, cep }));
+    setCompanyCepStatus('');
+
+    const digits = cep.replace(/\D/g, '');
+    if (digits.length !== 8) return;
+
+    setCompanyCepStatus('Buscando endereço pelo CEP...');
+    try {
+      const response = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
+      if (!response.ok) throw new Error('Falha ao consultar CEP');
+      const data = await response.json();
+      if (data.erro) {
+        setCompanyCepStatus('CEP não encontrado. Confira os números ou preencha o endereço manualmente.');
+        return;
+      }
+
+      setCompanyProfile((current) => ({
+        ...current,
+        address: data.logradouro || current.address,
+        neighborhood: data.bairro || current.neighborhood,
+        city: data.localidade || current.city,
+        state: data.uf || current.state
+      }));
+      setCompanyCepStatus('Endereço preenchido pelo CEP. Você pode editar os campos.');
+    } catch {
+      setCompanyCepStatus('Não foi possível consultar agora. O CEP é opcional; preencha o endereço manualmente.');
+    }
+  };
+
+  const handleSaveAdminSettings = (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!adminAccessPassword.trim() || !adminLogoutPassword.trim()) {
+      alert('Preencha as duas senhas.');
+      return;
+    }
+
+    const nextAccessPassword = adminAccessPassword.trim();
+    const nextLogoutPassword = adminLogoutPassword.trim();
+
+    localStorage.setItem(ACCESS_PASSWORD_STORAGE_KEY, nextAccessPassword);
+    localStorage.setItem(LOGOUT_PASSWORD_STORAGE_KEY, nextLogoutPassword);
+    setAccessPassword(nextAccessPassword);
+    setLogoutPassword(nextLogoutPassword);
+    setIsPasswordSettingsOpen(false);
+    alert('Configuracoes salvas com sucesso.');
+  };
+
+  useEffect(() => {
+    const sessionAuth = sessionStorage.getItem('gestao_eventos_auth');
+    if (sessionAuth === 'true') {
+      setIsAuthenticated(true);
+    }
+
+  }, []);
+
+  useEffect(() => {
+    if (isCatalogRoute) return;
+
+    const channel = db.channel('gestao-eventos-presence', {
+      config: {
+        presence: {
+          key: presenceSessionId
+        }
+      }
+    });
+    presenceChannelRef.current = channel;
+
+    const updatePresenceCount = () => {
+      const state = channel.presenceState() as Record<string, ActiveUserPresence[]>;
+      const details = Object.values(state).flat();
+      setActiveUserDetails(details);
+      setActiveUsers(details.length);
+    };
+
+    channel
+      .on('presence', { event: 'sync' }, updatePresenceCount)
+      .on('broadcast', { event: 'force-logout' }, ({ payload }) => {
+        if (payload?.targetSessionId === presenceSessionId) {
+          handleLogout('Sessao encerrada por outro usuario. Faca login novamente.');
+        }
+      })
+      .subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          if (isAuthenticated && !isLocalProgrammerAccess) {
+            const deviceInfo = getDeviceInfo();
+            const city = await getUserCity();
+            await channel.track({
+              sessionId: presenceSessionId,
+              device: deviceInfo.device,
+              platform: deviceInfo.platform,
+              city,
+              onlineAt: new Date().toISOString()
+            });
+          }
+
+          updatePresenceCount();
+        }
+      });
+
+    return () => {
+      channel.untrack();
+      db.removeChannel(channel);
+      if (presenceChannelRef.current === channel) {
+        presenceChannelRef.current = null;
+      }
+    };
+  }, [isAuthenticated, isCatalogRoute, isLocalProgrammerAccess, presenceSessionId]);
+
+  useEffect(() => {
+    const handleStorageLogout = (event: StorageEvent) => {
+      if (event.key !== 'gestao_eventos_force_logout' || !event.newValue) return;
+
+      try {
+        const payload = JSON.parse(event.newValue);
+        if (payload?.targetSessionId === presenceSessionId) {
+          handleLogout('Sessao encerrada por outro usuario. Faca login novamente.');
+        }
+      } catch (err) {
+        console.error('Erro ao processar logout remoto:', err);
+      }
+    };
+
+    window.addEventListener('storage', handleStorageLogout);
+    return () => window.removeEventListener('storage', handleStorageLogout);
+  }, [presenceSessionId]);
 
   const fetchCalendarEvents = async () => {
     try {
@@ -201,6 +523,25 @@ const App: React.FC = () => {
     return dias;
   };
 
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isZooming) return;
+    if (passwordInput === accessPassword) {
+      setError(false);
+      setLogoutMessage('');
+      setIsZooming(true);
+      setTimeout(() => {
+        setIsAuthenticated(true);
+        setIsZooming(false);
+        sessionStorage.setItem('gestao_eventos_auth', 'true');
+      }, 700);
+    } else {
+      setLoginAttempt((attempt) => attempt + 1);
+      setError(true);
+      setPasswordInput('');
+    }
+  };
+
   const navigateTo = (screen: Screen) => {
     setCurrentScreen(screen);
     setIsSidebarOpen(false); 
@@ -239,14 +580,102 @@ const App: React.FC = () => {
     return <Catalog />;
   }
 
+  if (!isAuthenticated) {
+    return (
+      <main className={`login-page${isZooming ? ' login-page--entering' : ''}`}>
+        <section className="login-story" aria-label="Gestão de Eventos e Locações">
+          <div className="login-photo" aria-hidden="true" />
+          <div className="login-story-shade" />
+          <header className="login-brand">
+            <div><strong>ACESSO AO SISTEMA</strong></div>
+          </header>
+          <div className="login-story-copy">
+            <span className="login-eyebrow"><span /> SUA FESTA, NOSSO COMPROMISSO</span>
+            <h1>O começo de<br />momentos <em>especiais.</em></h1>
+            <p>Cada detalhe preparado com carinho.<br />Tudo para a sua celebração acontecer.</p>
+          </div>
+          <footer className="login-story-footer">
+            <span className="login-services-label">PARA CELEBRAR DO SEU JEITO</span>
+            <div className="login-services">
+              <span>Mesas &amp; cadeiras</span><span>Louças &amp; taças</span><span>Tendas &amp; muito mais</span>
+            </div>
+          </footer>
+        </section>
+        <section className="login-access" aria-labelledby="login-heading">
+          <div className="login-access-top">
+            <div className="login-support-area">
+              <span className="login-management-label">ÁREA DE GESTÃO</span>
+            </div>
+          </div>
+          <div className="login-form-container">
+            <span className="login-form-eyebrow">BEM-VINDO DE VOLTA</span>
+            <h2 id="login-heading">Sua próxima festa<br />começa aqui.</h2>
+            <p className="login-description">Acesse o sistema para cuidar de cada detalhe.</p>
+            <form className="login-form" onSubmit={handleLogin}>
+              <label className="login-label" htmlFor="login-password">Senha de acesso</label>
+              <div className="login-password-wrap">
+                <div key={loginAttempt} className={`login-welcome-icon${isZooming ? ' login-welcome-icon--success' : error ? ' login-welcome-icon--error' : ''}`} aria-hidden="true">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="10" width="14" height="11" rx="3" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" /></svg>
+                </div>
+                <input id="login-password" className="login-password" type={showPassword ? 'text' : 'password'} inputMode="numeric" value={passwordInput}
+                  onChange={(event) => { setPasswordInput(event.target.value); setError(false); }}
+                  placeholder="Digite sua senha" autoComplete="current-password" aria-invalid={error}
+                  aria-describedby={error || logoutMessage ? 'login-message' : undefined} required />
+                <button className="login-password-toggle" type="button" onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={showPassword}>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" />
+                    {showPassword && <path d="m3 3 18 18" />}
+                  </svg>
+                </button>
+              </div>
+              {(error || logoutMessage) && <p id="login-message" className={`login-message${error ? ' login-message--error' : ''}`} role={error ? 'alert' : 'status'}>{error ? 'Senha incorreta. Tente novamente.' : logoutMessage}</p>}
+              <button className="login-submit" type="submit" disabled={isZooming}>
+                <span>{isZooming ? 'Entrando…' : 'Entrar no sistema'}</span>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
+              </button>
+              <p className="login-access-note">Acesso restrito à equipe autorizada.</p>
+            </form>
+          </div>
+          <footer className="login-access-footer"><span>Feito para organizar. Pensado para celebrar.</span></footer>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <div
       className="management-app flex flex-col md:flex-row min-h-screen h-screen bg-[#fdf8f6] font-sans selection:bg-orange-100 overflow-hidden"
-      style={{ backgroundColor: 'var(--claudia-page-bg, #fdf8f6)' }}
+      style={{ backgroundColor: 'var(--gestao-eventos-page-bg, #fdf8f6)' }}
     >
+      {isAvisoOpen && (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Aviso importante"
+          onClick={() => setIsAvisoOpen(false)}
+        >
+          <div
+            className="relative max-h-[92vh] max-w-2xl overflow-hidden rounded-3xl bg-white shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setIsAvisoOpen(false)}
+              className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white text-xl font-black text-gray-800 shadow-lg transition-transform hover:scale-110"
+              aria-label="Fechar aviso"
+              title="Fechar aviso"
+            >
+              ×
+            </button>
+            <div className="rounded-3xl bg-white p-10 text-center text-gray-800"><i className="fa-solid fa-circle-info mb-4 text-4xl text-[var(--brand-600)]" /><p>Área de gestão do sistema.</p></div>
+          </div>
+        </div>
+      )}
       
-      <div className="management-mobile-header md:hidden flex items-center justify-between p-4 bg-[#B24D2D] text-white shadow-md z-[60]">
-        <span className="font-bold tracking-tight">Claudia Festas</span>
+      <div className="management-mobile-header md:hidden flex items-center justify-between p-4 bg-[var(--brand-600)] text-white shadow-md z-[60]">
+        <span className="font-bold tracking-tight">Gestão de Eventos</span>
         <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="text-2xl p-2" aria-label={isSidebarOpen ? 'Fechar menu' : 'Abrir menu'} aria-expanded={isSidebarOpen}>
           <i className={`fa-solid ${isSidebarOpen ? 'fa-xmark' : 'fa-bars'}`}></i>
         </button>
@@ -258,33 +687,194 @@ const App: React.FC = () => {
           toolbarContainer={toolbarContainer}
           activeScreen={currentScreen}
           onNavigate={navigateTo}
+          activeUsers={activeUsers}
+          activeUserDetails={activeUserDetails}
+          currentPresenceSessionId={presenceSessionId}
+          onLogoutSession={handleLogoutSession}
+          onLogout={() => handleLogout('Sessao encerrada. Faca login novamente.')}
+          onOpenAdmin={handleOpenAdmin}
         />
       </div>
 
+      {isAdminOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm" onClick={() => setIsAdminOpen(false)}>
+          <form onSubmit={handleConfirmAdminAccess} onClick={(event) => event.stopPropagation()} className="w-full max-w-md rounded-[32px] border border-orange-100 bg-white p-6 shadow-2xl">
+            <div className="mb-6 flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-2xl font-black italic text-gray-900">Administrador</h2>
+                <p className="mt-1 text-[10px] font-black uppercase tracking-widest text-gray-600">Digite a senha de acesso</p>
+              </div>
+              <button type="button" onClick={() => setIsAdminOpen(false)} aria-label="Fechar" className="grid h-10 w-10 place-items-center rounded-full bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-red-500"><i className="fa-solid fa-xmark" /></button>
+            </div>
+            <label htmlFor="admin-confirm-password" className="mb-2 ml-3 block text-[10px] font-black uppercase tracking-widest text-gray-600">Senha de acesso</label>
+            <input id="admin-confirm-password" type="password" autoFocus value={adminPasswordInput} onChange={(event) => { setAdminPasswordInput(event.target.value); setAdminPasswordError(false); }} className="w-full rounded-2xl border-2 border-gray-100 bg-gray-50 p-4 text-center text-sm font-black outline-none transition-all focus:border-[var(--brand-600)]" placeholder="Digite sua senha" />
+            {adminPasswordError && <p role="alert" className="mt-2 text-center text-xs font-bold text-red-600">Senha incorreta. Tente novamente.</p>}
+            <div className="mt-5 flex gap-3">
+              <button type="button" onClick={() => setIsAdminOpen(false)} className="flex-1 rounded-2xl bg-gray-100 p-4 text-[10px] font-black uppercase tracking-widest text-gray-600 hover:bg-gray-200">Cancelar</button>
+              <button type="submit" className="flex-1 rounded-2xl bg-[var(--brand-600)] p-4 text-[10px] font-black uppercase tracking-widest text-white shadow-lg hover:brightness-95">Acessar</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {isCompanyDataOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm" onClick={() => setIsCompanyDataOpen(false)}>
+          <form onSubmit={handleSaveCompanyProfile} onClick={(event) => event.stopPropagation()} className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-[32px] border border-orange-100 bg-white p-6 shadow-2xl md:p-8">
+            <div className="mb-6 flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-2xl font-black italic text-gray-900">Dados da empresa</h2>
+                <p className="mt-1 text-[10px] font-black uppercase tracking-widest text-gray-600">Prestadora do serviço · usados em contratos e orçamentos</p>
+              </div>
+              <button type="button" onClick={() => setIsCompanyDataOpen(false)} aria-label="Fechar" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-red-500"><i className="fa-solid fa-xmark" /></button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <label className="text-[10px] font-black uppercase tracking-widest text-gray-600 md:col-span-2">Nome da empresa
+                <input required value={companyProfile.name} onChange={(event) => setCompanyProfile((current) => ({ ...current, name: event.target.value }))} className="mt-2 w-full rounded-2xl border-2 border-gray-100 bg-gray-50 p-3.5 text-sm font-bold text-gray-900 outline-none focus:border-[var(--brand-600)]" placeholder="Nome que aparecerá nos documentos" />
+              </label>
+              <label className="text-[10px] font-black uppercase tracking-widest text-gray-600">CPF ou CNPJ
+                <input inputMode="numeric" maxLength={18} value={companyProfile.cnpj} onChange={(event) => setCompanyProfile((current) => ({ ...current, cnpj: formatCompanyDocument(event.target.value) }))} className="mt-2 w-full rounded-2xl border-2 border-gray-100 bg-gray-50 p-3.5 text-sm font-bold text-gray-900 outline-none focus:border-[var(--brand-600)]" placeholder="000.000.000-00 ou 00.000.000/0000-00" />
+              </label>
+              <label className="text-[10px] font-black uppercase tracking-widest text-gray-600">Telefone / WhatsApp
+                <input inputMode="numeric" maxLength={15} value={companyProfile.phone} onChange={(event) => setCompanyProfile((current) => ({ ...current, phone: formatCompanyPhone(event.target.value) }))} className="mt-2 w-full rounded-2xl border-2 border-gray-100 bg-gray-50 p-3.5 text-sm font-bold text-gray-900 outline-none focus:border-[var(--brand-600)]" placeholder="(00) 00000-0000" />
+              </label>
+              <label className="text-[10px] font-black uppercase tracking-widest text-gray-600">CEP
+                <input inputMode="numeric" maxLength={9} value={companyProfile.cep} onChange={(event) => void handleCompanyCepChange(event.target.value)} className="mt-2 w-full rounded-2xl border-2 border-gray-100 bg-gray-50 p-3.5 text-sm font-bold text-gray-900 outline-none focus:border-[var(--brand-600)]" placeholder="00000-000" />
+                {companyCepStatus && <span className={`mt-1 block pl-2 text-[10px] font-semibold ${companyCepStatus.startsWith('Não') || companyCepStatus.startsWith('CEP não') ? 'text-amber-700' : 'text-emerald-700'}`}>{companyCepStatus}</span>}
+              </label>
+              <label className="text-[10px] font-black uppercase tracking-widest text-gray-600 md:col-span-2">Endereço
+                <input value={companyProfile.address} onChange={(event) => setCompanyProfile((current) => ({ ...current, address: event.target.value }))} className="mt-2 w-full rounded-2xl border-2 border-gray-100 bg-gray-50 p-3.5 text-sm font-bold text-gray-900 outline-none focus:border-[var(--brand-600)]" placeholder="Rua ou avenida" />
+              </label>
+              <label className="text-[10px] font-black uppercase tracking-widest text-gray-600">Número
+                <input value={companyProfile.number} onChange={(event) => setCompanyProfile((current) => ({ ...current, number: event.target.value }))} className="mt-2 w-full rounded-2xl border-2 border-gray-100 bg-gray-50 p-3.5 text-sm font-bold text-gray-900 outline-none focus:border-[var(--brand-600)]" />
+              </label>
+              <label className="text-[10px] font-black uppercase tracking-widest text-gray-600">Complemento
+                <input value={companyProfile.complement} onChange={(event) => setCompanyProfile((current) => ({ ...current, complement: event.target.value }))} className="mt-2 w-full rounded-2xl border-2 border-gray-100 bg-gray-50 p-3.5 text-sm font-bold text-gray-900 outline-none focus:border-[var(--brand-600)]" />
+              </label>
+              <label className="text-[10px] font-black uppercase tracking-widest text-gray-600">Bairro
+                <input value={companyProfile.neighborhood} onChange={(event) => setCompanyProfile((current) => ({ ...current, neighborhood: event.target.value }))} className="mt-2 w-full rounded-2xl border-2 border-gray-100 bg-gray-50 p-3.5 text-sm font-bold text-gray-900 outline-none focus:border-[var(--brand-600)]" />
+              </label>
+              <label className="text-[10px] font-black uppercase tracking-widest text-gray-600">Município
+                <input value={companyProfile.city} onChange={(event) => setCompanyProfile((current) => ({ ...current, city: event.target.value }))} className="mt-2 w-full rounded-2xl border-2 border-gray-100 bg-gray-50 p-3.5 text-sm font-bold text-gray-900 outline-none focus:border-[var(--brand-600)]" />
+              </label>
+              <label className="text-[10px] font-black uppercase tracking-widest text-gray-600">Estado
+                <input value={companyProfile.state} onChange={(event) => setCompanyProfile((current) => ({ ...current, state: event.target.value }))} className="mt-2 w-full rounded-2xl border-2 border-gray-100 bg-gray-50 p-3.5 text-sm font-bold text-gray-900 outline-none focus:border-[var(--brand-600)]" placeholder="SC" />
+              </label>
+            </div>
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row">
+              <button type="button" onClick={handleOpenPasswordSettings} className="flex-1 rounded-2xl border border-gray-200 bg-white p-4 text-[10px] font-black uppercase tracking-widest text-gray-600 hover:bg-gray-50">Gerenciar senhas</button>
+              <button type="button" onClick={() => setIsCompanyDataOpen(false)} className="flex-1 rounded-2xl bg-gray-100 p-4 text-[10px] font-black uppercase tracking-widest text-gray-600 hover:bg-gray-200">Cancelar</button>
+              <button type="submit" className="flex-1 rounded-2xl bg-[var(--brand-600)] p-4 text-[10px] font-black uppercase tracking-widest text-white shadow-lg hover:brightness-95">Salvar dados</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {isPasswordSettingsOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-[32px] bg-white p-6 shadow-2xl border border-orange-100">
+            <div className="mb-6 flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-2xl font-black italic text-gray-900">Administrador</h2>
+                <p className="mt-1 text-[10px] font-black uppercase tracking-widest text-gray-600">Senhas do sistema</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPasswordSettingsOpen(false)}
+                className="w-10 h-10 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center transition-all hover:bg-red-50 hover:text-red-500 active:scale-95"
+                title="Fechar"
+              >
+                <i className="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveAdminSettings} className="space-y-4">
+              <div>
+                <label className="mb-2 ml-3 block text-[10px] font-black uppercase tracking-widest text-gray-600">Senha de acesso</label>
+                <div className="relative">
+                  <input
+                    type={showAdminAccessPassword ? 'text' : 'password'}
+                    value={adminAccessPassword}
+                    onChange={(e) => setAdminAccessPassword(e.target.value)}
+                    className="w-full rounded-2xl border-2 border-gray-100 bg-gray-50 p-4 pr-12 text-center text-sm font-black outline-none transition-all focus:border-[var(--brand-600)]"
+                    placeholder="Senha para entrar no sistema"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAdminAccessPassword(!showAdminAccessPassword)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-600 transition-colors hover:text-[var(--brand-600)]"
+                    title={showAdminAccessPassword ? 'Ocultar senha' : 'Ver senha'}
+                  >
+                    <i className={`fa-solid ${showAdminAccessPassword ? 'fa-eye-slash' : 'fa-eye'} text-sm`}></i>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-2 ml-3 block text-[10px] font-black uppercase tracking-widest text-gray-600">Senha para deslogar usuarios</label>
+                <div className="relative">
+                  <input
+                    type={showAdminLogoutPassword ? 'text' : 'password'}
+                    value={adminLogoutPassword}
+                    onChange={(e) => setAdminLogoutPassword(e.target.value)}
+                    className="w-full rounded-2xl border-2 border-gray-100 bg-gray-50 p-4 pr-12 text-center text-sm font-black outline-none transition-all focus:border-[var(--brand-600)]"
+                    placeholder="Senha para encerrar sessoes"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAdminLogoutPassword(!showAdminLogoutPassword)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-600 transition-colors hover:text-[var(--brand-600)]"
+                    title={showAdminLogoutPassword ? 'Ocultar senha' : 'Ver senha'}
+                  >
+                    <i className={`fa-solid ${showAdminLogoutPassword ? 'fa-eye-slash' : 'fa-eye'} text-sm`}></i>
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsPasswordSettingsOpen(false)}
+                  className="flex-1 rounded-2xl bg-gray-100 p-4 text-[10px] font-black uppercase tracking-widest text-gray-600 transition-all hover:bg-gray-200 active:scale-95"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 rounded-2xl bg-[var(--brand-600)] p-4 text-[10px] font-black uppercase tracking-widest text-white shadow-lg transition-all hover:bg-[#943a20] active:scale-95"
+                >
+                  Salvar
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       <main
         className="flex-1 flex flex-col h-full overflow-y-auto bg-[#fdf8f6]"
-        style={{ backgroundColor: 'var(--claudia-page-bg, #fdf8f6)' }}
+        style={{ backgroundColor: 'var(--gestao-eventos-page-bg, #fdf8f6)' }}
       >
-        <div id="claudia-scroll-content" className="relative p-4 md:p-10 flex flex-col items-center">
+        <div id="gestao-eventos-scroll-content" className="relative p-4 md:p-10 flex flex-col items-center">
           
           <div className="management-toolbar flex items-center gap-3 mb-6 md:mb-8 w-full max-w-6xl">
             <button 
               onClick={() => navigateTo('CADASTRO')}
-              className="flex items-center justify-center w-12 h-12 bg-white text-[#B24D2D] rounded-xl shadow-sm border border-orange-100 transition-all duration-300 transform-gpu hover:scale-110 hover:-translate-y-2 hover:shadow-[0_18px_35px_rgba(0,0,0,0.32)] active:scale-[0.98]"
+              className="flex items-center justify-center w-12 h-12 bg-white text-[var(--brand-600)] rounded-xl shadow-sm border border-orange-100 transition-all duration-300 transform-gpu hover:scale-110 hover:-translate-y-2 hover:shadow-[0_18px_35px_rgba(0,0,0,0.32)] active:scale-[0.98]"
               title="Novo Cliente"
             >
               <i className="fa-solid fa-user-plus"></i>
             </button>
             <button 
               onClick={() => navigateTo('PEDIDOS')}
-              className="flex items-center justify-center w-12 h-12 bg-white text-[#B24D2D] rounded-xl shadow-sm border border-orange-100 transition-all duration-300 transform-gpu hover:scale-110 hover:-translate-y-2 hover:shadow-[0_18px_35px_rgba(0,0,0,0.32)] active:scale-[0.98]"
+              className="flex items-center justify-center w-12 h-12 bg-white text-[var(--brand-600)] rounded-xl shadow-sm border border-orange-100 transition-all duration-300 transform-gpu hover:scale-110 hover:-translate-y-2 hover:shadow-[0_18px_35px_rgba(0,0,0,0.32)] active:scale-[0.98]"
               title="Gestão de Pedidos"
             >
               <i className="fa-solid fa-rectangle-list"></i>
             </button>
             <button 
               onClick={() => navigateTo('CAIXA')}
-              className="flex items-center justify-center w-12 h-12 bg-white text-[#B24D2D] rounded-xl shadow-sm border border-orange-100 transition-all duration-300 transform-gpu hover:scale-110 hover:-translate-y-2 hover:shadow-[0_18px_35px_rgba(0,0,0,0.32)] active:scale-[0.98]"
+              className="flex items-center justify-center w-12 h-12 bg-white text-[var(--brand-600)] rounded-xl shadow-sm border border-orange-100 transition-all duration-300 transform-gpu hover:scale-110 hover:-translate-y-2 hover:shadow-[0_18px_35px_rgba(0,0,0,0.32)] active:scale-[0.98]"
               title="Caixa"
             >
               <i className="fa-solid fa-file-invoice-dollar"></i>
@@ -292,7 +882,7 @@ const App: React.FC = () => {
             
             <button 
               onClick={() => setIsCalendarOpen(true)}
-              className="flex items-center justify-center w-12 h-12 bg-white text-[#B24D2D] rounded-xl shadow-sm border border-orange-100 transition-all duration-300 transform-gpu hover:scale-110 hover:-translate-y-2 hover:shadow-[0_18px_35px_rgba(0,0,0,0.32)] active:scale-[0.98]"
+              className="flex items-center justify-center w-12 h-12 bg-white text-[var(--brand-600)] rounded-xl shadow-sm border border-orange-100 transition-all duration-300 transform-gpu hover:scale-110 hover:-translate-y-2 hover:shadow-[0_18px_35px_rgba(0,0,0,0.32)] active:scale-[0.98]"
               title="Abrir Calendário"
             >
               <i className="fa-solid fa-calendar-days"></i>
@@ -317,18 +907,18 @@ const App: React.FC = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-between items-center mb-6 w-full">
-              <h3 className="font-black text-[#B24D2D] uppercase italic text-lg tracking-tight">Calendário de Eventos</h3>
+              <h3 className="font-black text-[var(--brand-600)] uppercase italic text-lg tracking-tight">Calendário de Eventos</h3>
               <button onClick={() => setIsCalendarOpen(false)} className="text-gray-600 hover:text-red-500 text-2xl font-light">×</button>
             </div>
             
             <div className="flex justify-between items-center w-full mb-4 px-2">
-              <button onClick={() => mudarMes('ant')} className="text-gray-600 hover:text-[#B24D2D] font-black text-sm">
+              <button onClick={() => mudarMes('ant')} className="text-gray-600 hover:text-[var(--brand-600)] font-black text-sm">
                 <i className="fa-solid fa-chevron-left"></i>
               </button>
-              <span className="font-black text-[#B24D2D] text-sm uppercase tracking-wider">
+              <span className="font-black text-[var(--brand-600)] text-sm uppercase tracking-wider">
                 {nomesMeses[currentMonth]} de {currentYear}
               </span>
-              <button onClick={() => mudarMes('prox')} className="text-gray-600 hover:text-[#B24D2D] font-black text-sm">
+              <button onClick={() => mudarMes('prox')} className="text-gray-600 hover:text-[var(--brand-600)] font-black text-sm">
                 <i className="fa-solid fa-chevron-right"></i>
               </button>
             </div>
@@ -381,7 +971,7 @@ const App: React.FC = () => {
                         {item.cliente}
                       </span>
                       <span className={`text-[8px] font-black uppercase px-2 py-1 rounded-full ${
-                        item.tipo === 'Reserva Futura' ? 'bg-gray-800 text-white' : 'bg-[#B24D2D] text-white'
+                        item.tipo === 'Reserva Futura' ? 'bg-gray-800 text-white' : 'bg-[var(--brand-600)] text-white'
                       }`}>
                         {item.tipo}
                       </span>
@@ -396,7 +986,7 @@ const App: React.FC = () => {
             </div>
             
             <p className="text-[9px] font-bold text-gray-600 uppercase mt-6 text-center tracking-widest border-t border-gray-100 pt-4 w-full">
-              Claudia Festas & Locações
+              Gestão de Eventos & Locações
             </p>
           </div>
         </div>
@@ -407,3 +997,7 @@ const App: React.FC = () => {
 };
 
 export default App;
+
+
+
+

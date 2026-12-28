@@ -10,7 +10,7 @@ export interface Cliente {
 }
 
 export interface InventoryItem {
-  id: string; // ID vindo do Supabase
+  id: string; // ID local
   item: string; // Nome do material
   disponivel: number;
   reservado: number; // Ajustado de 'reservada' para 'reservado' conforme o banco
@@ -31,3 +31,5 @@ export interface ActiveUserPresence {
 }
 
 export type Screen = 'CADASTRO' | 'LISTAGEM' | 'LISTA_NEGRA' | 'RESERVA' | 'PEDIDOS' | 'ORCAMENTO' | 'ESTOQUE' | 'CAIXA' | 'HISTORICO';
+
+

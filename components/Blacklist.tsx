@@ -1,6 +1,6 @@
-
+﻿
 import React, { useEffect, useState } from 'react';
-import { db } from '../services/supabase';
+import { db } from '../services/localStore';
 import { Cliente } from '../types';
 
 const Blacklist: React.FC = () => {
@@ -69,3 +69,5 @@ const Blacklist: React.FC = () => {
 };
 
 export default Blacklist;
+
+

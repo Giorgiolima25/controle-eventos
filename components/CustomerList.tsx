@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { db } from '../services/supabase';
-import { useEscapeClose } from '../services/useEscapeClose';
+﻿import React, { useEffect, useState } from 'react';
+import { db } from '../services/localStore';
+import { contarDigitos, formatarCpfCnpj, formatarTelefoneBR } from '../services/brInputMasks';
+import { PLAN_PLUS_ENABLED } from '../services/plan';
 
 interface CustomerListProps {
   onSelectCustomer: (id: number) => void;
@@ -17,6 +18,10 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
   const [editandoId, setEditandoId] = useState<number | null>(null);
   const [novoIdValor, setNovoIdValor] = useState('');
   const [clienteDetalhado, setClienteDetalhado] = useState<any | null>(null);
+  const [clienteWhatsAppAberto, setClienteWhatsAppAberto] = useState<any | null>(null);
+  const [avisoPlanoPlusAberto, setAvisoPlanoPlusAberto] = useState(false);
+  const [mensagemWhatsApp, setMensagemWhatsApp] = useState('');
+  const [mensagemCopiada, setMensagemCopiada] = useState(false);
 
   // Estados para o Modal de Edição de Pedido
   const [modalAberto, setModalAberto] = useState(false);
@@ -39,12 +44,6 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
   const [modalVisualizarMotivoAberto, setModalVisualizarMotivoAberto] = useState(false); // NOVO: Para apenas visualizar
   const [clienteParaBloqueio, setClienteParaBloqueio] = useState<any>(null);
   const [motivoTexto, setMotivoTexto] = useState('');
-  useEscapeClose(modalAberto || modalEdicaoClienteAberto || modalMotivoAberto || modalVisualizarMotivoAberto, () => {
-    if (modalVisualizarMotivoAberto) { setModalVisualizarMotivoAberto(false); setMotivoTexto(''); }
-    else if (modalMotivoAberto) { setModalMotivoAberto(false); setMotivoTexto(''); }
-    else if (modalEdicaoClienteAberto) setModalEdicaoClienteAberto(false);
-    else setModalAberto(false);
-  });
 
   const getIdClienteNumerico = (cliente: any) => {
     const id = Number.parseInt(String(cliente['id-client'] || cliente.id || ''), 10);
@@ -247,13 +246,17 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
 
   const handleSalvarEdicaoCliente = async () => {
     if (!dadosClienteEdicao.cliente || !dadosClienteEdicao.telefone) return alert("Nome e Telefone são obrigatórios.");
+    const telefone = formatarTelefoneBR(dadosClienteEdicao.telefone);
+    const documento = formatarCpfCnpj(dadosClienteEdicao['identificação'] || '');
+    if (![10, 11].includes(contarDigitos(telefone))) return alert('Digite um telefone com DDD e 10 ou 11 dígitos.');
+    if (documento && ![11, 14].includes(contarDigitos(documento))) return alert('CPF deve ter 11 dígitos ou CNPJ deve ter 14 dígitos.');
     
     try {
         setLoading(true);
         const { error } = await db.from('cadastro').update({
             cliente: dadosClienteEdicao.cliente,
-            telefone: dadosClienteEdicao.telefone,
-            identificação: dadosClienteEdicao.identificação, 
+            telefone,
+            'identificação': documento,
             endereco: dadosClienteEdicao.endereco,
             cep: dadosClienteEdicao.cep,
             numero: dadosClienteEdicao.numero,
@@ -267,7 +270,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
         alert("Dados do cliente atualizados com sucesso!");
         setModalEdicaoClienteAberto(false);
         
-        const novoCliente = { ...clienteDetalhado, ...dadosClienteEdicao };
+        const novoCliente = { ...clienteDetalhado, ...dadosClienteEdicao, telefone, 'identificação': documento };
         setClienteDetalhado(novoCliente);
         setClientes(prev => ordenarClientesPorIdNumerico(prev.map(c => c.id === novoCliente.id ? novoCliente : c)));
 
@@ -426,7 +429,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
 
   const totalListaNegra = clientes.filter(c => c.lista_negra).length;
 
-  if (loading && !modalAberto && !modalEdicaoClienteAberto && !modalMotivoAberto && !modalVisualizarMotivoAberto) return <div className="text-center p-20 font-bold text-[#b24a2b] animate-pulse uppercase tracking-[0.3em]">Sincronizando Clientes...</div>;
+  if (loading && !modalAberto && !modalEdicaoClienteAberto && !modalMotivoAberto && !modalVisualizarMotivoAberto) return <div className="text-center p-20 font-bold text-[var(--brand-600)] animate-pulse uppercase tracking-[0.3em]">Sincronizando Clientes...</div>;
 
   return (
     <div className="w-full animate-in fade-in duration-700">
@@ -435,7 +438,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
           <>
             <header className="mb-10 flex flex-col md:flex-row justify-between items-center gap-6 px-4 md:px-0">
                 <div>
-                  <h1 className="text-[#b24a2b] text-4xl font-black italic uppercase tracking-tighter">Clientes</h1>
+                  <h1 className="text-[var(--brand-600)] text-4xl font-black italic uppercase tracking-tighter">Clientes</h1>
                   <p className="text-gray-600 text-[10px] font-bold uppercase tracking-widest mt-1">Base de dados e cadastros ativos</p>
                 </div>
                 <div className="relative w-full md:w-auto">
@@ -444,7 +447,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
                     placeholder="PROCURAR POR NOME OU ID..." 
                     value={busca}
                     onChange={(e) => setBusca(e.target.value)}
-                    className="pl-12 pr-6 py-4 bg-gray-50 border-2 border-gray-100 rounded-full outline-none w-full md:w-80 text-xs font-black uppercase tracking-widest focus:border-[#b24a2b] focus:bg-white transition-all shadow-sm"
+                    className="pl-12 pr-6 py-4 bg-gray-50 border-2 border-gray-100 rounded-full outline-none w-full md:w-80 text-xs font-black uppercase tracking-widest focus:border-[var(--brand-600)] focus:bg-white transition-all shadow-sm"
                   />
                   <i className="fa-solid fa-magnifying-glass absolute left-5 top-1/2 -translate-y-1/2 text-gray-600"></i>
                 </div>
@@ -453,7 +456,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
             <div className="flex gap-4 md:gap-8 mb-8 border-b border-gray-100 items-center justify-center md:justify-start px-4">
               <button 
                 onClick={() => setAbaAtiva('normais')} 
-                className={`pb-4 px-2 font-black text-[10px] uppercase tracking-[0.2em] transition-all ${abaAtiva === 'normais' ? 'border-b-4 border-[#b24a2b] text-[#b24a2b]' : 'text-gray-600 hover:text-gray-600'}`}
+                className={`pb-4 px-2 font-black text-[10px] uppercase tracking-[0.2em] transition-all ${abaAtiva === 'normais' ? 'border-b-4 border-[var(--brand-600)] text-[var(--brand-600)]' : 'text-gray-600 hover:text-gray-600'}`}
               >
                 Clientes Ativos
               </button>
@@ -491,7 +494,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
                       <td className="p-5 md:p-8">
                         <button 
                           onClick={() => setClienteDetalhado({...item, historico: reservas.filter(r => r.cliente_id === item.id)})} 
-                          className="font-black text-gray-800 group-hover:text-[#b24a2b] uppercase text-sm tracking-tight transition-colors text-left break-words max-w-[150px] md:max-w-none"
+                          className="font-black text-gray-800 group-hover:text-[var(--brand-600)] uppercase text-sm tracking-tight transition-colors text-left break-words max-w-[150px] md:max-w-none"
                         >
                           {item.cliente}
                         </button>
@@ -515,14 +518,31 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
                       </td>
                       <td className="p-5 md:p-8">
                         <div className="flex items-center gap-3">
-                          <a 
-                            href={`https://wa.me/55${item.telefone?.replace(/\D/g, '')}`} 
-                            target="_blank" 
-                            rel="noopener noreferrer"
-                            className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center text-green-600 text-xs hover:bg-green-200"
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!PLAN_PLUS_ENABLED) {
+                                setAvisoPlanoPlusAberto(true);
+                                return;
+                              }
+                              const telefone = String(item.telefone || '').replace(/\D/g, '');
+                              const telefoneInternacional = telefone.startsWith('55') && (telefone.length === 12 || telefone.length === 13)
+                                ? telefone
+                                : (telefone.length === 10 || telefone.length === 11) ? `55${telefone}` : '';
+                              if (!telefoneInternacional) return;
+                              const mensagem = `Olá, ${String(item.cliente || '').trim()}! Tudo bem? Estamos entrando em contato para falar com você.`;
+                              window.open(
+                                `https://wa.me/${telefoneInternacional}?text=${encodeURIComponent(mensagem)}`,
+                                '_blank',
+                                'noopener,noreferrer'
+                              );
+                            }}
+                            aria-label={`Abrir conversa com ${item.cliente} no WhatsApp`}
+                            title={PLAN_PLUS_ENABLED ? 'Conversar no WhatsApp' : 'Assine o Plano Plus para usar esta função'}
+                            className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center text-green-600 text-xs hover:bg-green-200 focus:outline-none focus:ring-2 focus:ring-green-300"
                           >
                             <i className="fa-brands fa-whatsapp"></i>
-                          </a>
+                          </button>
                           <span className="text-sm font-bold text-gray-500 hidden sm:inline">{item.telefone}</span>
                         </div>
                       </td>
@@ -535,7 +555,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
                             onChange={(e) => setNovoIdValor(e.target.value)}
                             onBlur={() => salvarNovoId(item.id)}
                             onKeyDown={(e) => e.key === 'Enter' && salvarNovoId(item.id)}
-                            className="w-24 border-2 border-[#b24a2b] rounded-full text-[10px] px-3 py-1 outline-none font-black text-center text-[#b24a2b] bg-white shadow-sm"
+                            className="w-24 border-2 border-[var(--brand-600)] rounded-full text-[10px] px-3 py-1 outline-none font-black text-center text-[var(--brand-600)] bg-white shadow-sm"
                           />
                         ) : (
                           <span 
@@ -543,7 +563,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
                               setEditandoId(item.id);
                               setNovoIdValor(item['id-client'] || '');
                             }}
-                            className="inline-block bg-gray-100 text-gray-600 text-[10px] px-4 py-2 rounded-full font-black cursor-pointer hover:bg-[#b24a2b] hover:text-white transition-all uppercase tracking-widest whitespace-nowrap min-w-[80px] text-center"
+                            className="inline-block bg-gray-100 text-gray-600 text-[10px] px-4 py-2 rounded-full font-black cursor-pointer hover:bg-[var(--brand-600)] hover:text-white transition-all uppercase tracking-widest whitespace-nowrap min-w-[80px] text-center"
                           >
                             ID: {item['id-client'] || '---'}
                           </span>
@@ -556,7 +576,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
                             setMotivoTexto(item.motivo || 'Nenhum motivo cadastrado.');
                             setModalVisualizarMotivoAberto(true);
                           }}
-                          className="w-10 h-10 rounded-full bg-gray-50 text-gray-600 flex items-center justify-center hover:bg-orange-100 hover:text-[#b24a2b] transition-all shadow-sm"
+                          className="w-10 h-10 rounded-full bg-gray-50 text-gray-600 flex items-center justify-center hover:bg-orange-100 hover:text-[var(--brand-600)] transition-all shadow-sm"
                           title="Ver Motivo/Observações"
                         >
                           <i className="fa-solid fa-file-lines text-lg"></i>
@@ -601,7 +621,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
           <div className="mx-4 md:mx-0 bg-white rounded-[35px] md:rounded-[50px] p-6 md:p-12 border border-gray-100 shadow-2xl animate-in slide-in-from-bottom duration-500">
               <button 
                 onClick={() => setClienteDetalhado(null)} 
-                className="inline-flex items-center gap-3 px-6 py-3 bg-gray-50 text-[#b24a2b] rounded-full font-black text-[10px] uppercase tracking-widest hover:bg-[#b24a2b] hover:text-white transition-all mb-8 shadow-sm"
+                className="inline-flex items-center gap-3 px-6 py-3 bg-gray-50 text-[var(--brand-600)] rounded-full font-black text-[10px] uppercase tracking-widest hover:bg-[var(--brand-600)] hover:text-white transition-all mb-8 shadow-sm"
               >
                 <i className="fa-solid fa-arrow-left"></i> Voltar à Listagem
               </button>
@@ -631,7 +651,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
                             {h.status !== 'Finalizado' && (
                                 <button 
                                     onClick={() => handleAbrirEdicao(h)}
-                                    className="text-[9px] font-black text-gray-800 hover:text-[#b24a2b] transition-colors uppercase mt-1 flex items-center gap-1"
+                                    className="text-[9px] font-black text-gray-800 hover:text-[var(--brand-600)] transition-colors uppercase mt-1 flex items-center gap-1"
                                 >
                                     <i className="fa-solid fa-pen"></i> Editar
                                 </button>
@@ -645,13 +665,13 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
                 <div className="space-y-6">
                   <div className="bg-gray-50 rounded-[30px] md:rounded-[40px] p-6 md:p-10 border border-gray-100">
                     <div className="flex justify-between items-center mb-6 md:mb-8 border-b border-gray-100 pb-4">
-                        <h2 className="text-[#b24a2b] font-black text-[10px] uppercase tracking-[0.3em]">Dados Fixos</h2>
+                        <h2 className="text-[var(--brand-600)] font-black text-[10px] uppercase tracking-[0.3em]">Dados Fixos</h2>
                         <button 
                             onClick={() => {
                                 setDadosClienteEdicao(clienteDetalhado);
                                 setModalEdicaoClienteAberto(true);
                             }}
-                            className="w-8 h-8 flex items-center justify-center bg-gray-100 text-gray-600 rounded-full hover:bg-[#b24a2b] hover:text-white transition-all shadow-sm"
+                            className="w-8 h-8 flex items-center justify-center bg-gray-100 text-gray-600 rounded-full hover:bg-[var(--brand-600)] hover:text-white transition-all shadow-sm"
                             title="Editar Dados do Cliente"
                         >
                             <i className="fa-solid fa-pen-to-square text-sm"></i>
@@ -665,9 +685,9 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
                       </div>
                       <div className="flex flex-col">
                         <span className="text-[8px] font-black text-gray-600 uppercase tracking-widest mb-1">IDENTIFICAÇÃO</span>
-                        <span className="font-bold text-sm text-gray-800 break-words">{clienteDetalhado.identificação || 'NÃO CADASTRADO'}</span>
+                        <span className="font-bold text-sm text-gray-800 break-words">{clienteDetalhado['identificação'] || 'NÃO CADASTRADO'}</span>
                         {clienteDetalhado.nome_fantasia && (
-                          <span className="text-[10px] font-black text-[#b24a2b] uppercase tracking-tighter mt-1 italic">
+                          <span className="text-[10px] font-black text-[var(--brand-600)] uppercase tracking-tighter mt-1 italic">
                             {clienteDetalhado.nome_fantasia}
                           </span>
                         )}
@@ -676,11 +696,11 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
                       <div className="flex flex-col sm:flex-row gap-4 sm:gap-6">
                           <div className="flex flex-col flex-1">
                             <span className="text-[8px] font-black text-gray-600 uppercase tracking-widest mb-1">Localização / Bairro</span>
-                            <span className="font-black text-sm text-[#b24a2b] uppercase">{clienteDetalhado.bairro || 'NÃO INFORMADO'}</span>
+                            <span className="font-black text-sm text-[var(--brand-600)] uppercase">{clienteDetalhado.bairro || 'NÃO INFORMADO'}</span>
                           </div>
                           <div className="flex flex-col flex-1">
                             <span className="text-[8px] font-black text-gray-600 uppercase tracking-widest mb-1">Município</span>
-                            <span className="font-black text-sm text-[#b24a2b] uppercase">{clienteDetalhado.municipio || 'NÃO INFORMADO'}</span>
+                            <span className="font-black text-sm text-[var(--brand-600)] uppercase">{clienteDetalhado.municipio || 'NÃO INFORMADO'}</span>
                           </div>
                       </div>
 
@@ -705,7 +725,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
       {modalVisualizarMotivoAberto && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
           <div className="bg-white rounded-[30px] md:rounded-[40px] p-6 md:p-10 w-full max-w-md shadow-2xl border border-gray-100 animate-in zoom-in duration-300">
-            <h3 className="text-xl font-black text-[#b24a2b] uppercase italic mb-2">MOTIVO DA LISTA NEGRA</h3>
+            <h3 className="text-xl font-black text-[var(--brand-600)] uppercase italic mb-2">MOTIVO DA LISTA NEGRA</h3>
             <p className="text-[10px] font-bold text-gray-600 uppercase mb-6 tracking-widest">
               Observações sobre o cliente <span className="text-gray-800">{clienteParaBloqueio?.cliente}</span>:
             </p>
@@ -717,7 +737,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
             <div className="flex gap-4 mt-8">
               <button 
                 onClick={() => { setModalVisualizarMotivoAberto(false); setMotivoTexto(''); }} 
-                className="flex-1 py-4 bg-[#b24a2b] text-white rounded-2xl font-black uppercase text-[10px] tracking-widest shadow-lg hover:bg-[#943a20] transition-all"
+                className="flex-1 py-4 bg-[var(--brand-600)] text-white rounded-2xl font-black uppercase text-[10px] tracking-widest shadow-lg hover:bg-[#943a20] transition-all"
               >
                 ENTENDIDO
               </button>
@@ -805,7 +825,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
                 </div>
 
                 <div className="border-t border-dashed border-gray-200 pt-6 mb-8">
-                    <h4 className="text-[9px] font-black text-[#b24a2b] uppercase tracking-widest mb-4">+ Adicionar Novo Item</h4>
+                    <h4 className="text-[9px] font-black text-[var(--brand-600)] uppercase tracking-widest mb-4">+ Adicionar Novo Item</h4>
                     <div className="flex flex-col sm:flex-row gap-3">
                         <select 
                             className="flex-1 p-3 bg-gray-50 border-2 border-gray-100 rounded-xl outline-none font-bold text-xs text-gray-600"
@@ -840,7 +860,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
 
                 <div className="flex flex-col sm:flex-row gap-3">
                     <button onClick={() => setModalAberto(false)} className="flex-1 p-4 bg-gray-100 text-gray-600 rounded-2xl font-black uppercase text-[10px] tracking-widest hover:bg-gray-200">Cancelar</button>
-                    <button onClick={handleSalvarAlteracoes} className="flex-1 p-4 bg-[#b24a2b] text-white rounded-2xl font-black uppercase text-[10px] tracking-widest shadow-lg hover:bg-[#943a20]">Salvar Alterações</button>
+                    <button onClick={handleSalvarAlteracoes} className="flex-1 p-4 bg-[var(--brand-600)] text-white rounded-2xl font-black uppercase text-[10px] tracking-widest shadow-lg hover:bg-[#943a20]">Salvar Alterações</button>
                 </div>
             </div>
         </div>
@@ -867,17 +887,23 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
                     <div className="flex flex-col">
                         <label className="text-[10px] font-bold text-gray-600 mb-1 uppercase tracking-widest">Telefone</label>
                         <input 
+                            type="tel"
+                            inputMode="numeric"
+                            maxLength={15}
                             className="w-full p-3 bg-gray-50 border-2 border-gray-100 rounded-xl outline-none font-bold text-sm"
                             value={dadosClienteEdicao.telefone || ''}
-                            onChange={e => setDadosClienteEdicao({...dadosClienteEdicao, telefone: e.target.value})}
+                            onChange={e => setDadosClienteEdicao({...dadosClienteEdicao, telefone: formatarTelefoneBR(e.target.value)})}
                         />
                     </div>
                     <div className="flex flex-col">
                         <label className="text-[10px] font-bold text-gray-600 mb-1 uppercase tracking-widest">Identificação (CPF/CNPJ)</label>
                         <input 
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={18}
                             className="w-full p-3 bg-gray-50 border-2 border-gray-100 rounded-xl outline-none font-bold text-sm"
-                            value={dadosClienteEdicao.identificação || ''}
-                            onChange={e => setDadosClienteEdicao({...dadosClienteEdicao, identificação: e.target.value})}
+                            value={dadosClienteEdicao['identificação'] || ''}
+                            onChange={e => setDadosClienteEdicao({...dadosClienteEdicao, 'identificação': formatarCpfCnpj(e.target.value)})}
                         />
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -940,9 +966,70 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
 
                 <div className="flex flex-col sm:flex-row gap-3 mt-6">
                     <button onClick={() => setModalEdicaoClienteAberto(false)} className="flex-1 p-4 bg-gray-100 text-gray-600 rounded-2xl font-black uppercase text-[10px] tracking-widest hover:bg-gray-200">Cancelar</button>
-                    <button onClick={handleSalvarEdicaoCliente} className="flex-1 p-4 bg-[#b24a2b] text-white rounded-2xl font-black uppercase text-[10px] tracking-widest shadow-lg hover:bg-[#943a20]">Salvar Dados</button>
+                    <button onClick={handleSalvarEdicaoCliente} className="flex-1 p-4 bg-[var(--brand-600)] text-white rounded-2xl font-black uppercase text-[10px] tracking-widest shadow-lg hover:bg-[#943a20]">Salvar Dados</button>
                 </div>
             </div>
+        </div>
+      )}
+
+      {clienteWhatsAppAberto && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm" onClick={() => setClienteWhatsAppAberto(null)}>
+          <section role="dialog" aria-modal="true" aria-labelledby="mensagem-whatsapp-titulo" className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-green-100 text-xl text-green-700"><i className="fa-brands fa-whatsapp" /></span>
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-green-700">Plano Plus</p>
+                  <h2 id="mensagem-whatsapp-titulo" className="text-xl font-black text-slate-900">Mensagem para o cliente</h2>
+                </div>
+              </div>
+              <button type="button" onClick={() => setClienteWhatsAppAberto(null)} aria-label="Fechar mensagem" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"><i className="fa-solid fa-xmark" /></button>
+            </div>
+            <p className="text-sm font-bold text-slate-900">{clienteWhatsAppAberto.cliente}</p>
+            <p className="mt-1 text-sm text-slate-500">{clienteWhatsAppAberto.telefone || 'Telefone não informado'}</p>
+            <label htmlFor="mensagem-whatsapp-cliente" className="mb-2 mt-5 block text-[10px] font-black uppercase tracking-widest text-slate-600">Mensagem</label>
+            <textarea
+              id="mensagem-whatsapp-cliente"
+              rows={5}
+              value={mensagemWhatsApp}
+              onChange={(event) => { setMensagemWhatsApp(event.target.value); setMensagemCopiada(false); }}
+              className="w-full resize-y rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-800 outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100"
+            />
+            <div className="mt-5 flex gap-3">
+              <button type="button" onClick={() => setClienteWhatsAppAberto(null)} className="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-600 hover:bg-slate-50">Fechar</button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(mensagemWhatsApp);
+                    setMensagemCopiada(true);
+                  } catch {
+                    const campo = document.getElementById('mensagem-whatsapp-cliente') as HTMLTextAreaElement | null;
+                    campo?.focus();
+                    campo?.select();
+                    setMensagemCopiada(false);
+                  }
+                }}
+                className="flex-1 rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-green-700"
+              >
+                <i className={`fa-solid ${mensagemCopiada ? 'fa-check' : 'fa-copy'} mr-2`} />{mensagemCopiada ? 'Mensagem copiada' : 'Copiar mensagem'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {avisoPlanoPlusAberto && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm" onClick={() => setAvisoPlanoPlusAberto(false)}>
+          <section role="alertdialog" aria-modal="true" aria-labelledby="aviso-plano-plus-titulo" className="w-full max-w-sm rounded-3xl bg-white p-7 text-center shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <span className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full bg-rose-50 text-2xl text-rose-600">
+              <i className="fa-solid fa-bolt" />
+            </span>
+            <h2 id="aviso-plano-plus-titulo" className="text-lg font-black text-slate-900">Assine o Plano Plus para usar essa função</h2>
+            <button type="button" autoFocus onClick={() => setAvisoPlanoPlusAberto(false)} className="mt-6 w-full rounded-xl bg-[var(--brand-600)] px-4 py-3 text-sm font-bold text-white shadow-sm hover:brightness-95">
+              Entendi
+            </button>
+          </section>
         </div>
       )}
 
@@ -951,3 +1038,5 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
 };
 
 export default CustomerList;
+
+

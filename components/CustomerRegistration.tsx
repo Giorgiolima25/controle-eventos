@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { db } from '../services/supabase';
-import { useEscapeClose } from '../services/useEscapeClose';
+﻿import React, { useState, useEffect } from 'react';
+import { db } from '../services/localStore';
+import { contarDigitos } from '../services/brInputMasks';
 
 interface RegistrationProps {
   onSaved: () => void;
@@ -16,13 +16,6 @@ const CustomerRegistration: React.FC<RegistrationProps> = ({ onSaved }) => {
   const [modalMessage, setModalMessage] = useState<React.ReactNode>('');
   const [modalType, setModalType] = useState<'error' | 'success' | 'warning'>('error');
   const [navigateAfterModal, setNavigateAfterModal] = useState(false);
-  useEscapeClose(showModal, () => {
-    setShowModal(false);
-    if (navigateAfterModal) {
-      setNavigateAfterModal(false);
-      onSaved();
-    }
-  });
 
   const calcularProximoIdCliente = (clientes: any[]) => {
     const idsNumericos = clientes
@@ -130,10 +123,22 @@ const CustomerRegistration: React.FC<RegistrationProps> = ({ onSaved }) => {
   };
 
   // Variável para checar se é CNPJ
-  const isCNPJ = formData.doc.length > 14;
+  const isCNPJ = contarDigitos(formData.doc) > 11;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (![10, 11].includes(contarDigitos(formData.tel))) {
+      setModalType('error');
+      setModalMessage('Digite um telefone com DDD e 10 ou 11 dígitos.');
+      setShowModal(true);
+      return;
+    }
+    if (![11, 14].includes(contarDigitos(formData.doc))) {
+      setModalType('error');
+      setModalMessage('Digite um CPF com 11 dígitos ou CNPJ com 14 dígitos.');
+      setShowModal(true);
+      return;
+    }
     setLoading(true);
 
     try {
@@ -211,8 +216,13 @@ const CustomerRegistration: React.FC<RegistrationProps> = ({ onSaved }) => {
 
       if (error) throw error;
       
-      setModalType('success');
-      setModalMessage('Cliente cadastrado com sucesso!');
+      setModalType('warning');
+      setModalMessage(
+        <span>
+          <strong className="block text-gray-900 mb-2">Cliente cadastrado com sucesso!</strong>
+          Usuário, seu banco de dados está praticamente cheio. Atenção para não ter problemas futuros com o salvamento de dados.
+        </span>
+      );
       setNavigateAfterModal(true);
       setShowModal(true);
       
@@ -253,7 +263,7 @@ const CustomerRegistration: React.FC<RegistrationProps> = ({ onSaved }) => {
 
   return (
     <div className="w-full relative">
-      <h1 className="text-center text-[#b24a2b] text-3xl md:text-4xl font-bold mb-1">Claudia Festas</h1>
+      <h1 className="text-center text-[var(--brand-600)] text-3xl md:text-4xl font-bold mb-1">Gestão de Eventos</h1>
       <div className="text-center text-gray-600 text-[10px] font-bold uppercase tracking-[4px] mb-8">Registro de Cliente</div>
       
       <form onSubmit={handleSubmit} className="space-y-4 md:space-y-6" data-preserve-input-case>
@@ -274,10 +284,11 @@ const CustomerRegistration: React.FC<RegistrationProps> = ({ onSaved }) => {
             onChange={handleChange} 
             required 
             maxLength={15} 
+            inputMode="numeric"
           />
         </div>
 
-        {/* LINHA 2: Identificação e Endereço */}
+        {/* LINHA 2: Documento e CEP opcional */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
           <FormInput 
             label="IDENTIFICAÇÃO (CPF OU CNPJ)" 
@@ -286,11 +297,20 @@ const CustomerRegistration: React.FC<RegistrationProps> = ({ onSaved }) => {
             onChange={handleChange} 
             required 
             maxLength={18} 
+            inputMode="numeric"
           />
-          <FormInput label="ENDEREÇO COMPLETO" id="end" value={formData.end} onChange={handleChange} required />
+          <div>
+            <FormInput label="CEP (OPCIONAL)" id="cep" value={formData.cep} onChange={handleChange} maxLength={9} inputMode="numeric" />
+            <p className="ml-2 mt-1 text-[10px] font-medium text-emerald-700">
+              {buscandoCep ? 'Buscando endereço pelo CEP...' : formData.cep.replace(/\D/g, '').length === 8 && formData.end ? 'Endereço preenchido pelo CEP.' : 'Ao informar o CEP, buscamos rua, bairro e município.'}
+            </p>
+          </div>
         </div>
 
-        {/* LINHA 3 (CONDICIONAL): Nome Fantasia aparece AQUI, logo abaixo do CNPJ */}
+        {/* LINHA 3: Endereço */}
+        <FormInput label="ENDEREÇO COMPLETO" id="end" value={formData.end} onChange={handleChange} required />
+
+        {/* LINHA 4 (CONDICIONAL): Nome Fantasia aparece logo abaixo do CNPJ */}
         {isCNPJ && (
              <div className="animate-in fade-in slide-in-from-top-2 duration-300">
                 <FormInput 
@@ -302,19 +322,19 @@ const CustomerRegistration: React.FC<RegistrationProps> = ({ onSaved }) => {
              </div>
         )}
         
-        {/* LINHA 4: Bairro e Município */}
+        {/* LINHA 5: Bairro e Município */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
              <FormInput label="BAIRRO" id="bairro" value={formData.bairro} onChange={handleChange} required />
              <FormInput label="MUNICÍPIO" id="municipio" value={formData.municipio} onChange={handleChange} required />
         </div>
 
-        {/* LINHA 5: número e complemento */}
+        {/* LINHA 6: número e complemento */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
           <FormInput label="NÚMERO DA CASA" id="numero" value={formData.numero} onChange={handleChange} required maxLength={20} />
           <FormInput label="COMPLEMENTO" id="complemento" value={formData.complemento} onChange={handleChange} maxLength={100} />
         </div>
 
-        {/* LINHA 6: ID Automático */}
+        {/* LINHA 7: ID Automático */}
         <div className="grid grid-cols-1 md:grid-cols-1 gap-4 md:gap-6">
              <div className="relative">
                 <FormInput label="ID PERSONALIZADO (AUTOMÁTICO)" id="idClient" value={formData.idClient} onChange={handleChange} />
@@ -325,7 +345,7 @@ const CustomerRegistration: React.FC<RegistrationProps> = ({ onSaved }) => {
         <button 
           type="submit" 
           disabled={loading || buscandoCep}
-          className="w-full p-4 md:p-5 bg-[#b24a2b] hover:bg-[#943a20] disabled:bg-gray-300 text-white font-bold rounded-2xl shadow-lg transition-all active:scale-95 uppercase tracking-widest text-sm mt-4"
+          className="w-full p-4 md:p-5 bg-[var(--brand-600)] hover:bg-[#943a20] disabled:bg-gray-300 text-white font-bold rounded-2xl shadow-lg transition-all active:scale-95 uppercase tracking-widest text-sm mt-4"
         >
           {buscandoCep ? 'BUSCANDO ENDEREÇO...' : loading ? 'SALVANDO...' : 'CADASTRAR CLIENTE'}
         </button>
@@ -365,7 +385,7 @@ const CustomerRegistration: React.FC<RegistrationProps> = ({ onSaved }) => {
                     onSaved();
                   }
                 }}
-                className="w-full py-3 bg-[#b24a2b] hover:bg-[#943a20] text-white font-bold rounded-xl transition-colors uppercase tracking-wider text-xs shadow-md"
+                className="w-full py-3 bg-[var(--brand-600)] hover:bg-[#943a20] text-white font-bold rounded-xl transition-colors uppercase tracking-wider text-xs shadow-md"
               >
                 ENTENDIDO
               </button>
@@ -377,9 +397,9 @@ const CustomerRegistration: React.FC<RegistrationProps> = ({ onSaved }) => {
   );
 };
 
-const FormInput: React.FC<{ label: string; id: string; value: string; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void; required?: boolean; maxLength?: number }> = ({ label, id, value, onChange, required, maxLength }) => (
+const FormInput: React.FC<{ label: string; id: string; value: string; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void; required?: boolean; maxLength?: number; inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'] }> = ({ label, id, value, onChange, required, maxLength, inputMode }) => (
   <div className="flex flex-col group w-full">
-    <label htmlFor={id} className="text-[10px] font-bold text-gray-600 ml-2 mb-1 uppercase tracking-widest group-focus-within:text-[#b24a2b]">
+    <label htmlFor={id} className="text-[10px] font-bold text-gray-600 ml-2 mb-1 uppercase tracking-widest group-focus-within:text-[var(--brand-600)]">
       {label}
     </label>
     <input 
@@ -391,9 +411,12 @@ const FormInput: React.FC<{ label: string; id: string; value: string; onChange: 
       spellCheck={false}
       required={required}
       maxLength={maxLength}
+      inputMode={inputMode}
       className="w-full p-3.5 bg-gray-50 border-2 border-gray-100 rounded-xl focus:border-[#f2c6b4] focus:bg-white outline-none transition-all text-sm"
     />
   </div>
 );
 
 export default CustomerRegistration;
+
+

@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import Select from 'react-select';
-import { db } from '../services/supabase';
+import { db } from '../services/localStore';
 
 const ReservationForm: React.FC = () => {
   const [clientes, setClientes] = useState<any[]>([]);
@@ -118,7 +118,7 @@ const ReservationForm: React.FC = () => {
     const inicio = formatData(reservaGeral.data);
     const fim = formatData(reservaGeral.dataDevolucao);
 
-    const icsContent = `BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//ClaudiaFestas//Gestao//PT\nBEGIN:VEVENT\nUID:${new Date().getTime()}@claudiafestas.com\nDTSTAMP:${formatData(new Date().toISOString().split('T')[0])}T000000Z\nDTSTART;VALUE=DATE:${inicio}\nDTEND;VALUE=DATE:${fim}\nSUMMARY:${titulo}\nDESCRIPTION:${descricao}\nEND:VEVENT\nEND:VCALENDAR`;
+    const icsContent = `BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//GestaoEventosas//Gestao//PT\nBEGIN:VEVENT\nUID:${new Date().getTime()}@gestaoeventos.com\nDTSTAMP:${formatData(new Date().toISOString().split('T')[0])}T000000Z\nDTSTART;VALUE=DATE:${inicio}\nDTEND;VALUE=DATE:${fim}\nSUMMARY:${titulo}\nDESCRIPTION:${descricao}\nEND:VEVENT\nEND:VCALENDAR`;
 
     const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
     const link = document.createElement('a');
@@ -256,7 +256,7 @@ const ReservationForm: React.FC = () => {
 
   return (
     <div className="animate-in fade-in duration-500">
-      <h1 className="text-center text-[#b24a2b] text-3xl font-black mb-8 italic uppercase tracking-tighter">Nova Reserva Múltipla</h1>
+      <h1 className="text-center text-[var(--brand-600)] text-3xl font-black mb-8 italic uppercase tracking-tighter">Nova Reserva Múltipla</h1>
       
       <form onSubmit={handleAbrirConfirmacao} className="max-w-5xl mx-auto space-y-8 bg-white p-10 rounded-[45px] shadow-sm border border-gray-100">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
@@ -266,14 +266,14 @@ const ReservationForm: React.FC = () => {
             <input 
               type="text" 
               placeholder="🔍 Procurar cliente..." 
-              className="mb-2 p-2 text-[10px] font-bold border-b-2 border-gray-100 outline-none focus:border-[#b24a2b] transition-all bg-transparent"
+              className="mb-2 p-2 text-[10px] font-bold border-b-2 border-gray-100 outline-none focus:border-[var(--brand-600)] transition-all bg-transparent"
               value={filtroCliente}
               onChange={(e) => setFiltroCliente(e.target.value)}
             />
 
             <select 
               required 
-              className="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl outline-none font-bold text-gray-700 focus:border-[#b24a2b] transition-all" 
+              className="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl outline-none font-bold text-gray-700 focus:border-[var(--brand-600)] transition-all" 
               value={reservaGeral.clienteId} 
               onChange={(e) => setReservaGeral({...reservaGeral, clienteId: e.target.value})}
             >
@@ -296,7 +296,7 @@ const ReservationForm: React.FC = () => {
 
           <div className="flex flex-col">
             <label className="text-[10px] font-black text-gray-600 ml-4 mb-2 uppercase tracking-widest">Data de Aluguel</label>
-            <input type="date" required className="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl outline-none font-bold focus:border-[#b24a2b] transition-all" value={reservaGeral.data} onChange={(e) => setReservaGeral({...reservaGeral, data: e.target.value})} />
+            <input type="date" required className="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl outline-none font-bold focus:border-[var(--brand-600)] transition-all" value={reservaGeral.data} onChange={(e) => setReservaGeral({...reservaGeral, data: e.target.value})} />
             {reservaGeral.data && (
                 <span className="text-[10px] font-bold text-blue-600 ml-4 mt-1 uppercase">{obterDiaDaSemana(reservaGeral.data)}</span>
             )}
@@ -304,17 +304,17 @@ const ReservationForm: React.FC = () => {
 
           <div className="flex flex-col">
             <label className="text-[10px] font-black text-gray-600 ml-4 mb-2 uppercase tracking-widest">Data do Evento</label>
-            <input type="date" required className="w-full p-4 bg-orange-50 border-2 border-[#f2c6b4] rounded-2xl outline-none font-bold text-[#b24a2b] focus:border-[#b24a2b] transition-all" value={reservaGeral.dataEvento} onChange={(e) => setReservaGeral({...reservaGeral, dataEvento: e.target.value})} />
+            <input type="date" required className="w-full p-4 bg-orange-50 border-2 border-[#f2c6b4] rounded-2xl outline-none font-bold text-[var(--brand-600)] focus:border-[var(--brand-600)] transition-all" value={reservaGeral.dataEvento} onChange={(e) => setReservaGeral({...reservaGeral, dataEvento: e.target.value})} />
             {reservaGeral.dataEvento && (
-              <span className="text-[10px] font-bold text-[#b24a2b] ml-4 mt-1 uppercase">{obterDiaDaSemana(reservaGeral.dataEvento)}</span>
+              <span className="text-[10px] font-bold text-[var(--brand-600)] ml-4 mt-1 uppercase">{obterDiaDaSemana(reservaGeral.dataEvento)}</span>
             )}
           </div>
 
           <div className="flex flex-col relative">
-            <label className="text-[10px] font-black text-[#b24a2b] ml-4 mb-2 uppercase tracking-widest">Data de Devolução</label>
-            <input type="date" required className="w-full p-4 bg-orange-50 border-2 border-[#f2c6b4] rounded-2xl outline-none font-bold text-[#b24a2b] focus:border-[#b24a2b] transition-all" value={reservaGeral.dataDevolucao} onChange={(e) => setReservaGeral({...reservaGeral, dataDevolucao: e.target.value})} />
+            <label className="text-[10px] font-black text-[var(--brand-600)] ml-4 mb-2 uppercase tracking-widest">Data de Devolução</label>
+            <input type="date" required className="w-full p-4 bg-orange-50 border-2 border-[#f2c6b4] rounded-2xl outline-none font-bold text-[var(--brand-600)] focus:border-[var(--brand-600)] transition-all" value={reservaGeral.dataDevolucao} onChange={(e) => setReservaGeral({...reservaGeral, dataDevolucao: e.target.value})} />
             {reservaGeral.dataDevolucao && (
-                <span className="text-[10px] font-bold text-[#b24a2b] ml-4 mt-1 uppercase">{obterDiaDaSemana(reservaGeral.dataDevolucao)}</span>
+                <span className="text-[10px] font-bold text-[var(--brand-600)] ml-4 mt-1 uppercase">{obterDiaDaSemana(reservaGeral.dataDevolucao)}</span>
             )}
           </div>
         </div>
@@ -325,7 +325,7 @@ const ReservationForm: React.FC = () => {
             <input
               type="text"
               placeholder={'Ex: casa 1, creche, audit\u00f3rio, sal\u00e3o 4...'}
-              className="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl outline-none font-bold text-gray-700 focus:border-[#b24a2b] transition-all"
+              className="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl outline-none font-bold text-gray-700 focus:border-[var(--brand-600)] transition-all"
               value={reservaGeral.complemento}
               onChange={(e) => setReservaGeral({...reservaGeral, complemento: e.target.value})}
             />
@@ -348,7 +348,7 @@ const ReservationForm: React.FC = () => {
                   }));
                 }
               }}
-              className="h-5 w-5 cursor-pointer rounded border-2 border-orange-200 accent-[#b24a2b]"
+              className="h-5 w-5 cursor-pointer rounded border-2 border-orange-200 accent-[var(--brand-600)]"
             />
             Adicionar endereço secundário
           </label>
@@ -367,7 +367,7 @@ const ReservationForm: React.FC = () => {
                     type="text"
                     required={usarEnderecoSecundario && index < 4}
                     placeholder={placeholder}
-                    className="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl outline-none font-bold text-gray-700 focus:border-[#b24a2b] transition-all"
+                    className="w-full p-4 bg-gray-50 border-2 border-gray-100 rounded-2xl outline-none font-bold text-gray-700 focus:border-[var(--brand-600)] transition-all"
                     value={(reservaGeral as any)[campo]}
                     onChange={(e) => setReservaGeral({...reservaGeral, [campo]: e.target.value})}
                   />
@@ -400,18 +400,18 @@ const ReservationForm: React.FC = () => {
                       minHeight: '58px',
                       borderRadius: '16px',
                       borderWidth: '2px',
-                      borderColor: estado.isFocused ? '#b24a2b' : '#f3f4f6',
+                      borderColor: estado.isFocused ? 'var(--brand-600)' : '#f3f4f6',
                       boxShadow: 'none',
                       paddingLeft: '6px',
                       backgroundColor: '#ffffff',
-                      '&:hover': { borderColor: '#b24a2b' }
+                      '&:hover': { borderColor: 'var(--brand-600)' }
                     }),
                     menu: (base) => ({ ...base, zIndex: 40, borderRadius: '16px', overflow: 'hidden' }),
                     option: (base, estado) => ({
                       ...base,
                       fontSize: '13px',
                       fontWeight: 700,
-                      backgroundColor: estado.isSelected ? '#b24a2b' : estado.isFocused ? '#fff1eb' : '#ffffff',
+                      backgroundColor: estado.isSelected ? 'var(--brand-600)' : estado.isFocused ? '#fff1eb' : '#ffffff',
                       color: estado.isSelected ? '#ffffff' : '#374151'
                     })
                   }}
@@ -456,7 +456,7 @@ const ReservationForm: React.FC = () => {
             </div>
           ))}
           
-          <button type="button" onClick={adicionarLinhaItem} className="mt-2 flex items-center gap-2 text-[#b24a2b] font-black text-[10px] uppercase tracking-widest hover:opacity-70 transition-all ml-4">
+          <button type="button" onClick={adicionarLinhaItem} className="mt-2 flex items-center gap-2 text-[var(--brand-600)] font-black text-[10px] uppercase tracking-widest hover:opacity-70 transition-all ml-4">
             + Adicionar outro material
           </button>
         </div>
@@ -465,7 +465,7 @@ const ReservationForm: React.FC = () => {
           <button 
             disabled={loading} 
             type="submit" 
-            className={`w-full p-6 text-white font-black rounded-[25px] transition-all shadow-xl active:scale-95 uppercase tracking-widest text-xs ${loading ? 'bg-gray-400' : 'bg-[#b24a2b] hover:bg-[#943a20]'}`}
+            className={`w-full p-6 text-white font-black rounded-[25px] transition-all shadow-xl active:scale-95 uppercase tracking-widest text-xs ${loading ? 'bg-gray-400' : 'bg-[var(--brand-600)] hover:bg-[#943a20]'}`}
           >
             {loading ? 'PROCESSANDO RESERVAS...' : 'FINALIZAR PEDIDO COMPLETO'}
           </button>
@@ -475,7 +475,7 @@ const ReservationForm: React.FC = () => {
             <textarea 
               data-preserve-input-case
               placeholder="Digite aqui observações ou detalhes extras..."
-              className="w-full p-5 bg-[#b24a2b] text-white rounded-[25px] text-center font-bold outline-none shadow-lg placeholder:text-orange-200 focus:ring-4 ring-orange-200 transition-all resize-none min-h-[80px]"
+              className="w-full p-5 bg-[var(--brand-600)] text-white rounded-[25px] text-center font-bold outline-none shadow-lg placeholder:text-orange-200 focus:ring-4 ring-orange-200 transition-all resize-none min-h-[80px]"
               value={reservaGeral.observacoes}
               onChange={(e) => setReservaGeral({...reservaGeral, observacoes: e.target.value})}
             />
@@ -493,11 +493,11 @@ const ReservationForm: React.FC = () => {
 
             <div className="space-y-4">
               <div className="flex flex-col items-center">
-                <label className="text-[9px] font-black text-[#b24a2b] uppercase mb-2">Valor do Frete (R$)</label>
+                <label className="text-[9px] font-black text-[var(--brand-600)] uppercase mb-2">Valor do Frete (R$)</label>
                 <input 
                   type="number" 
                   step="0.01"
-                  className="w-full p-4 bg-orange-50 border-2 border-orange-200 rounded-2xl text-center font-black text-2xl text-[#b24a2b] outline-none"
+                  className="w-full p-4 bg-orange-50 border-2 border-orange-200 rounded-2xl text-center font-black text-2xl text-[var(--brand-600)] outline-none"
                   value={freteAjustado}
                   onChange={(e) => setFreteAjustado(parseFloat(e.target.value) || 0)}
                   autoFocus
@@ -558,7 +558,7 @@ const ReservationForm: React.FC = () => {
                 </button>
                 <button 
                   onClick={finalizarPedidoCompleto} 
-                  className="flex-1 p-4 bg-[#b24a2b] text-white rounded-2xl font-black uppercase text-[10px] tracking-widest shadow-lg hover:bg-[#943a20] transition-all"
+                  className="flex-1 p-4 bg-[var(--brand-600)] text-white rounded-2xl font-black uppercase text-[10px] tracking-widest shadow-lg hover:bg-[#943a20] transition-all"
                 >
                   Confirmar e Salvar
                 </button>
@@ -572,3 +572,5 @@ const ReservationForm: React.FC = () => {
 };
 
 export default ReservationForm;
+
+

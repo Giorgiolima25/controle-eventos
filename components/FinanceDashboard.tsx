@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { db } from '../services/supabase';
+﻿import React, { useEffect, useState } from 'react';
+import { db } from '../services/localStore';
 
 const FinanceDashboard: React.FC = () => {
   const [movimentacoes, setMovimentacoes] = useState<any[]>([]);
@@ -120,8 +120,8 @@ const FinanceDashboard: React.FC = () => {
     <div className="max-w-6xl mx-auto p-6 animate-in fade-in duration-700">
       <header className="mb-12 flex flex-col md:flex-row justify-between items-center gap-6">
         <div>
-          <h1 className="text-4xl font-light text-gray-800 tracking-tight italic">Fluxo de <span className="text-[#b24a2b] font-serif">Caixa</span></h1>
-          <p className="text-[10px] font-black text-gray-600 uppercase tracking-[0.3em] mt-2">Claudia Festas • Gestão</p>
+          <h1 className="text-4xl font-light text-gray-800 tracking-tight italic">Fluxo de <span className="text-[var(--brand-600)] font-serif">Caixa</span></h1>
+          <p className="text-[10px] font-black text-gray-600 uppercase tracking-[0.3em] mt-2">Gestão de Eventos • Gestão</p>
         </div>
 
         <div className="flex gap-2 bg-gray-100 p-1.5 rounded-[20px]">
@@ -129,7 +129,7 @@ const FinanceDashboard: React.FC = () => {
             <button
               key={p}
               onClick={() => setFiltro(p)}
-              className={`px-6 py-2 rounded-[15px] text-[10px] font-bold uppercase tracking-widest transition-all ${filtro === p ? 'bg-white text-[#b24a2b] shadow-sm' : 'text-gray-600 hover:text-gray-800'}`}
+              className={`px-6 py-2 rounded-[15px] text-[10px] font-bold uppercase tracking-widest transition-all ${filtro === p ? 'bg-white text-[var(--brand-600)] shadow-sm' : 'text-gray-600 hover:text-gray-800'}`}
             >
               {p === 'dia' ? 'Hoje' : p === 'mes' ? 'Mês' : 'Tudo'}
             </button>
@@ -140,7 +140,7 @@ const FinanceDashboard: React.FC = () => {
           <button
             type="button"
             onClick={() => alterarMesSelecionado(-1)}
-            className="w-9 h-9 rounded-full bg-white text-gray-600 border border-gray-100 shadow-sm flex items-center justify-center transition-all hover:text-[#b24a2b] hover:scale-110 active:scale-95"
+            className="w-9 h-9 rounded-full bg-white text-gray-600 border border-gray-100 shadow-sm flex items-center justify-center transition-all hover:text-[var(--brand-600)] hover:scale-110 active:scale-95"
             title="Mes anterior"
           >
             <i className="fa-solid fa-chevron-left text-xs"></i>
@@ -152,13 +152,13 @@ const FinanceDashboard: React.FC = () => {
               setMesSelecionado(e.target.value);
               setFiltro('mes');
             }}
-            className="h-9 rounded-full bg-white border border-gray-100 px-4 text-[11px] font-black uppercase tracking-widest text-gray-500 shadow-sm outline-none focus:ring-2 focus:ring-[#b24a2b]/20"
+            className="h-9 rounded-full bg-white border border-gray-100 px-4 text-[11px] font-black uppercase tracking-widest text-gray-500 shadow-sm outline-none focus:ring-2 focus:ring-[var(--brand-600)]/20"
             title="Selecionar mes"
           />
           <button
             type="button"
             onClick={() => alterarMesSelecionado(1)}
-            className="w-9 h-9 rounded-full bg-white text-gray-600 border border-gray-100 shadow-sm flex items-center justify-center transition-all hover:text-[#b24a2b] hover:scale-110 active:scale-95"
+            className="w-9 h-9 rounded-full bg-white text-gray-600 border border-gray-100 shadow-sm flex items-center justify-center transition-all hover:text-[var(--brand-600)] hover:scale-110 active:scale-95"
             title="Proximo mes"
           >
             <i className="fa-solid fa-chevron-right text-xs"></i>
@@ -174,7 +174,7 @@ const FinanceDashboard: React.FC = () => {
             type="text" 
             value={descGasto} 
             onChange={(e) => setDescGasto(e.target.value)}
-            className="w-full bg-gray-50 border-none rounded-xl p-3 text-sm text-gray-800 outline-none focus:ring-1 ring-[#b24a2b]/20 placeholder:text-gray-500"
+            className="w-full bg-gray-50 border-none rounded-xl p-3 text-sm text-gray-800 outline-none focus:ring-1 ring-[var(--brand-600)]/20 placeholder:text-gray-500"
             placeholder="O que você pagou?"
           />
         </div>
@@ -207,7 +207,7 @@ const FinanceDashboard: React.FC = () => {
           <p className="text-3xl font-light text-gray-800">R$ {saidas.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
         </div>
 
-        <div className={`p-8 rounded-[32px] shadow-lg ${saldo >= 0 ? 'bg-[#b24a2b]' : 'bg-gray-800'}`}>
+        <div className={`p-8 rounded-[32px] shadow-lg ${saldo >= 0 ? 'bg-[var(--brand-600)]' : 'bg-gray-800'}`}>
           <span className="text-[10px] font-black text-white/80 uppercase tracking-widest block mb-4">Saldo Atual</span>
           <p className="text-3xl font-bold text-white">R$ {saldo.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
         </div>
@@ -228,7 +228,7 @@ const FinanceDashboard: React.FC = () => {
                 <div key={m.id} className="p-5 flex items-start justify-between gap-4">
                   <div>
                     <p className="text-sm font-bold text-gray-700">{m.descricao}</p>
-                    {m.cadastro?.cliente && <p className="text-[10px] text-[#b24a2b] font-medium uppercase mt-0.5">{m.cadastro.cliente}</p>}
+                    {m.cadastro?.cliente && <p className="text-[10px] text-[var(--brand-600)] font-medium uppercase mt-0.5">{m.cadastro.cliente}</p>}
                     <p className="text-[10px] text-gray-600 font-bold mt-1">{new Date(m.data).toLocaleDateString('pt-BR')}</p>
                   </div>
                   <span className="text-sm font-black text-emerald-600 whitespace-nowrap">{formatarMoeda(m.valor)}</span>
@@ -253,7 +253,7 @@ const FinanceDashboard: React.FC = () => {
                 <div key={m.id} className="p-5 flex items-start justify-between gap-4">
                   <div>
                     <p className="text-sm font-bold text-gray-700">{m.descricao}</p>
-                    {m.cadastro?.cliente && <p className="text-[10px] text-[#b24a2b] font-medium uppercase mt-0.5">{m.cadastro.cliente}</p>}
+                    {m.cadastro?.cliente && <p className="text-[10px] text-[var(--brand-600)] font-medium uppercase mt-0.5">{m.cadastro.cliente}</p>}
                     <p className="text-[10px] text-gray-600 font-bold mt-1">{new Date(m.data).toLocaleDateString('pt-BR')}</p>
                   </div>
                   <span className="text-sm font-black text-red-500 whitespace-nowrap">{formatarMoeda(m.valor)}</span>
@@ -275,7 +275,7 @@ const FinanceDashboard: React.FC = () => {
           </div>
           <div className="text-left md:text-right">
             <span className="text-[9px] font-black text-gray-600 uppercase tracking-widest block mb-1">Total no ano</span>
-            <strong className="text-2xl font-black text-[#b24a2b]">
+            <strong className="text-2xl font-black text-[var(--brand-600)]">
               R$ {totalAlugueisAno.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
             </strong>
           </div>
@@ -292,7 +292,7 @@ const FinanceDashboard: React.FC = () => {
                 </span>
                 <div className="w-full max-w-[42px] h-[200px] flex items-end">
                   <div
-                    className="w-full rounded-t-xl bg-[#b24a2b] shadow-md shadow-orange-900/10 transition-all hover:bg-[#943a20]"
+                    className="w-full rounded-t-xl bg-[var(--brand-600)] shadow-md shadow-orange-900/10 transition-all hover:bg-[#943a20]"
                     style={{ height: `${altura}%` }}
                     title={`${item.mes}: R$ ${item.total.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
                   ></div>
@@ -322,7 +322,7 @@ const FinanceDashboard: React.FC = () => {
                 </td>
                 <td className="p-6">
                   <p className="text-sm font-bold text-gray-700">{m.descricao}</p>
-                  {m.cadastro?.cliente && <p className="text-[10px] text-[#b24a2b] font-medium uppercase mt-0.5">{m.cadastro.cliente}</p>}
+                  {m.cadastro?.cliente && <p className="text-[10px] text-[var(--brand-600)] font-medium uppercase mt-0.5">{m.cadastro.cliente}</p>}
                 </td>
                 <td className="p-6">
                   <span className={`text-[9px] font-black px-3 py-1 rounded-full uppercase ${m.tipo === 'Receita' ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-500'}`}>
@@ -349,3 +349,5 @@ const FinanceDashboard: React.FC = () => {
 };
 
 export default FinanceDashboard;
+
+

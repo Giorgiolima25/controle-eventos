@@ -1,5 +1,5 @@
-﻿import React, { useEffect, useState } from 'react';
-import { db } from '../services/localStore';
+import React, { useEffect, useState } from 'react';
+import { db } from '../services/supabaseClient';
 
 const FinanceDashboard: React.FC = () => {
   const [movimentacoes, setMovimentacoes] = useState<any[]>([]);
@@ -19,7 +19,7 @@ const FinanceDashboard: React.FC = () => {
       setLoading(true);
       const { data, error } = await db
         .from('movimentacao_caixa')
-        .select('*, cadastro(cliente)')
+        .select('*, clientes(cliente)')
         .order('data', { ascending: false });
 
       if (error) throw error;
@@ -228,7 +228,7 @@ const FinanceDashboard: React.FC = () => {
                 <div key={m.id} className="p-5 flex items-start justify-between gap-4">
                   <div>
                     <p className="text-sm font-bold text-gray-700">{m.descricao}</p>
-                    {m.cadastro?.cliente && <p className="text-[10px] text-[var(--brand-600)] font-medium uppercase mt-0.5">{m.cadastro.cliente}</p>}
+                    {m.clientes?.cliente && <p className="text-[10px] text-[var(--brand-600)] font-medium uppercase mt-0.5">{m.clientes.cliente}</p>}
                     <p className="text-[10px] text-gray-600 font-bold mt-1">{new Date(m.data).toLocaleDateString('pt-BR')}</p>
                   </div>
                   <span className="text-sm font-black text-emerald-600 whitespace-nowrap">{formatarMoeda(m.valor)}</span>
@@ -253,7 +253,7 @@ const FinanceDashboard: React.FC = () => {
                 <div key={m.id} className="p-5 flex items-start justify-between gap-4">
                   <div>
                     <p className="text-sm font-bold text-gray-700">{m.descricao}</p>
-                    {m.cadastro?.cliente && <p className="text-[10px] text-[var(--brand-600)] font-medium uppercase mt-0.5">{m.cadastro.cliente}</p>}
+                    {m.clientes?.cliente && <p className="text-[10px] text-[var(--brand-600)] font-medium uppercase mt-0.5">{m.clientes.cliente}</p>}
                     <p className="text-[10px] text-gray-600 font-bold mt-1">{new Date(m.data).toLocaleDateString('pt-BR')}</p>
                   </div>
                   <span className="text-sm font-black text-red-500 whitespace-nowrap">{formatarMoeda(m.valor)}</span>
@@ -322,7 +322,7 @@ const FinanceDashboard: React.FC = () => {
                 </td>
                 <td className="p-6">
                   <p className="text-sm font-bold text-gray-700">{m.descricao}</p>
-                  {m.cadastro?.cliente && <p className="text-[10px] text-[var(--brand-600)] font-medium uppercase mt-0.5">{m.cadastro.cliente}</p>}
+                  {m.clientes?.cliente && <p className="text-[10px] text-[var(--brand-600)] font-medium uppercase mt-0.5">{m.clientes.cliente}</p>}
                 </td>
                 <td className="p-6">
                   <span className={`text-[9px] font-black px-3 py-1 rounded-full uppercase ${m.tipo === 'Receita' ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-500'}`}>

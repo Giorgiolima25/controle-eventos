@@ -1,5 +1,5 @@
-﻿import React, { useEffect, useState } from 'react';
-import { db } from '../services/localStore';
+import React, { useEffect, useState } from 'react';
+import { db } from '../services/supabaseClient';
 
 interface InventoryHistoryProps {
   clientId?: number | null;
@@ -13,7 +13,7 @@ const InventoryHistory: React.FC<InventoryHistoryProps> = ({ clientId, onBack })
   const carregarDadosAgrupados = async () => {
     try {
       setLoading(true);
-      let query = db.from('reservas').select('*, cadastro(*)').order('data_evento', { ascending: false });
+      let query = db.from('reservas').select('*, clientes(*)').order('data_evento', { ascending: false });
       if (clientId) query = query.eq('cliente_id', clientId);
       const { data, error } = await query;
       if (error) throw error;
@@ -25,10 +25,10 @@ const InventoryHistory: React.FC<InventoryHistoryProps> = ({ clientId, onBack })
           mapaPedidos[chavePedido] = {
             id: item.id,
             cliente_id: item.cliente_id,
-            nomeCliente: item.cadastro?.cliente || 'Cliente não encontrado',
+            nomeCliente: item.clientes?.cliente || 'Cliente não encontrado',
             data_evento: item.data_evento,
             data_devolucao: item.data_devolucao,
-            cadastro: item.cadastro,
+            clientes: item.clientes,
             itens: []
           };
         }
@@ -106,8 +106,8 @@ const InventoryHistory: React.FC<InventoryHistoryProps> = ({ clientId, onBack })
             <div class="contract-title">CONTRATO</div>
             
             <div class="data-section">
-              <strong>LOCATÁRIO:</strong> ${pedido.nomeCliente.toUpperCase()}. <strong>CEL:</strong> ${pedido.cadastro?.telefone || ''}<br>
-              <strong>ENDEREÇO:</strong> ${pedido.cadastro?.endereco || ''}, ${pedido.cadastro?.bairro || ''}, BIGUAÇU
+              <strong>LOCATÁRIO:</strong> ${pedido.nomeCliente.toUpperCase()}. <strong>CEL:</strong> ${pedido.clientes?.telefone || ''}<br>
+              <strong>ENDEREÇO:</strong> ${pedido.clientes?.endereco || ''}, ${pedido.clientes?.bairro || ''}, BIGUAÇU
             </div>
 
             <p style="text-align: justify;">

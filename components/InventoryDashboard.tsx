@@ -1,5 +1,5 @@
-﻿import React, { useEffect, useState } from 'react';
-import { db } from '../services/localStore';
+import React, { useEffect, useState } from 'react';
+import { db } from '../services/supabaseClient';
 
 const InventoryDashboard: React.FC = () => {
   const [itens, setItens] = useState<any[]>([]);
@@ -29,7 +29,7 @@ const InventoryDashboard: React.FC = () => {
         db.from('estoque').select('*').order('item'),
         db.from('reservas').select('*').neq('status', 'Finalizado'),
         db.from('reservas_futuras').select('*'),
-        db.from('cadastro').select('id, cliente')
+        db.from('clientes').select('id, cliente')
       ]);
 
       if (resEstoque.error) throw resEstoque.error;

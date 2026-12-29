@@ -1,6 +1,6 @@
 ﻿
 import React, { useEffect, useState } from 'react';
-import { db } from '../services/localStore';
+import { db } from '../services/supabaseClient';
 import { Cliente } from '../types';
 
 const Blacklist: React.FC = () => {

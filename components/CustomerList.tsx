@@ -1,5 +1,5 @@
-﻿import React, { useEffect, useState } from 'react';
-import { db } from '../services/localStore';
+import React, { useEffect, useState } from 'react';
+import { db } from '../services/supabaseClient';
 import { contarDigitos, formatarCpfCnpj, formatarTelefoneBR } from '../services/brInputMasks';
 import { PLAN_PLUS_ENABLED } from '../services/plan';
 
@@ -68,7 +68,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
     try {
       setLoading(true);
       const [resClientes, resReservas, resEstoque] = await Promise.all([
-        db.from('cadastro').select('*'),
+        db.from('clientes').select('*'),
         db.from('reservas').select('*').order('data_evento', { ascending: false }),
         db.from('estoque').select('*').order('item')
       ]);
@@ -146,7 +146,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
         if (erroReservas) throw erroReservas;
 
         const { error } = await db
-            .from('cadastro')
+            .from('clientes')
             .delete()
             .eq('id', clienteId);
 
@@ -170,7 +170,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
     try {
         setLoading(true);
         const { error } = await db
-            .from('cadastro')
+            .from('clientes')
             .update({ 
                 lista_negra: true,
                 motivo: motivoTexto 
@@ -200,7 +200,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
         if (!window.confirm(`Deseja remover ${cliente.cliente} da Lista Negra?`)) return;
         try {
             const { error } = await db
-                .from('cadastro')
+                .from('clientes')
                 .update({ lista_negra: false, motivo: null })
                 .eq('id', cliente.id);
             if (error) throw error;
@@ -217,7 +217,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
         const idParaChecar = novoIdValor.trim();
         
         const { data: duplicados, error: erroCheck } = await db
-           .from('cadastro')
+           .from('clientes')
            .select('id')
            .eq('id-client', idParaChecar)
            .neq('id', clienteIdInterno);
@@ -232,7 +232,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
       }
 
       const { error } = await db
-        .from('cadastro')
+        .from('clientes')
         .update({ 'id-client': novoIdValor })
         .eq('id', clienteIdInterno);
 
@@ -253,7 +253,7 @@ const CustomerList: React.FC<CustomerListProps> = ({ onSelectCustomer }) => {
     
     try {
         setLoading(true);
-        const { error } = await db.from('cadastro').update({
+        const { error } = await db.from('clientes').update({
             cliente: dadosClienteEdicao.cliente,
             telefone,
             'identificação': documento,

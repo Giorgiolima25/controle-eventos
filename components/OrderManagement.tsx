@@ -1,5 +1,5 @@
-﻿import React, { useEffect, useState } from 'react';
-import { db } from '../services/localStore';
+import React, { useEffect, useState } from 'react';
+import { db } from '../services/supabaseClient';
 import { escapeCompanyHtml, formatCompanyAddress, getCompanyProfile } from '../services/companyProfile';
 import { PLAN_PLUS_ENABLED } from '../services/plan';
 // --- IMPORTANTE: Importar o som de notificação ---
@@ -45,7 +45,7 @@ const OrderManagement: React.FC = () => {
   const fetchData = async () => {
     try {
       const [resClientes, resReservas, resEstoque, resPedidosOnline, resBlacklist, resReservasFuturas] = await Promise.all([
-        db.from('cadastro').select('*'),
+        db.from('clientes').select('*'),
         db.from('reservas').select('*').order('data_evento', { ascending: false }),
         db.from('estoque').select('*').order('item'),
         db.from('pedidos_online').select('*').order('created_at', { ascending: false }),
@@ -105,7 +105,7 @@ const OrderManagement: React.FC = () => {
         db.from('estoque').select('*'),
         db.from('reservas').select('*'),
         db.from('reservas_futuras').select('*'),
-        db.from('cadastro').select('*')
+        db.from('clientes').select('*')
       ]);
       if (resEstoque.error) throw resEstoque.error;
       if (resReservas.error) throw resReservas.error;

@@ -1,6 +1,6 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import Select from 'react-select';
-import { db } from '../services/localStore';
+import { db } from '../services/supabaseClient';
 
 const ReservationForm: React.FC = () => {
   const [clientes, setClientes] = useState<any[]>([]);
@@ -35,7 +35,7 @@ const ReservationForm: React.FC = () => {
 
   const carregarDados = async () => {
     // ORDENANDO CLIENTES ALFABETICAMENTE
-    const resClientes = await db.from('cadastro')
+    const resClientes = await db.from('clientes')
       .select('*')
       .order('cliente', { ascending: true });
 

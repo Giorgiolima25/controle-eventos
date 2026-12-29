@@ -1,6 +1,6 @@
-﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Select from 'react-select';
-import { db } from '../services/localStore';
+import { db } from '../services/supabaseClient';
 import { escapeCompanyHtml, formatCompanyAddress, getCompanyProfile } from '../services/companyProfile';
 import { PLAN_PLUS_ENABLED } from '../services/plan';
 
@@ -77,7 +77,7 @@ const BudgetDashboard: React.FC = () => {
   useEffect(() => {
     const carregarDados = async () => {
       const [resClientes, resEstoque, resOrcamentos] = await Promise.all([
-        db.from('cadastro').select('id, cliente, id-client, identificação, telefone, endereco, complemento, bairro, municipio').order('cliente', { ascending: true }),
+        db.from('clientes').select('id, cliente, id-client, identificação, telefone, endereco, complemento, bairro, municipio').order('cliente', { ascending: true }),
         db.from('estoque').select('id, item, disponivel, preco, codigo_interno').order('item', { ascending: true }),
         db.from('orcamentos').select('*, orcamento_itens(*)').order('created_at', { ascending: false })
       ]);
@@ -453,7 +453,7 @@ const BudgetDashboard: React.FC = () => {
         });
       }
 
-      const { data: clientesAtuais, error: erroClientes } = await db.from('cadastro').select('id, id-client');
+      const { data: clientesAtuais, error: erroClientes } = await db.from('clientes').select('id, id-client');
       if (erroClientes) throw erroClientes;
       const ids = (clientesAtuais || [])
         .flatMap((cliente: any) => [Number(cliente.id), Number(cliente['id-client'])])
@@ -601,7 +601,7 @@ const BudgetDashboard: React.FC = () => {
       const idFinal = Number.parseInt(dadosCadastroPendente.idClient, 10);
       if (!Number.isFinite(idFinal)) throw new Error('Informe um ID de cliente válido.');
 
-      const { data: existentes, error: erroBusca } = await db.from('cadastro').select('id, id-client, cliente, identificação');
+      const { data: existentes, error: erroBusca } = await db.from('clientes').select('id, id-client, cliente, identificação');
       if (erroBusca) throw erroBusca;
       const documento = dadosCadastroPendente.documento.trim();
       const documentoExistente = documento && (existentes || []).find((cliente: any) =>
@@ -630,7 +630,7 @@ const BudgetDashboard: React.FC = () => {
       };
 
       const { data: clienteSalvo, error: erroCadastro } = await db
-        .from('cadastro')
+        .from('clientes')
         .insert([novoCliente])
         .select('*')
         .single();
@@ -642,7 +642,7 @@ const BudgetDashboard: React.FC = () => {
         .update({ cliente_id: clienteSalvo.id, cliente_nome: novoCliente.cliente })
         .eq('id', cadastroPendente.id);
       if (erroVinculo) {
-        await db.from('cadastro').delete().eq('id', clienteSalvo.id);
+        await db.from('clientes').delete().eq('id', clienteSalvo.id);
         throw erroVinculo;
       }
 
@@ -654,7 +654,7 @@ const BudgetDashboard: React.FC = () => {
     } catch (erro: any) {
       if (clienteCriadoId != null) {
         await db.from('orcamentos').update({ cliente_id: null }).eq('id', cadastroPendente.id);
-        await db.from('cadastro').delete().eq('id', clienteCriadoId);
+        await db.from('clientes').delete().eq('id', clienteCriadoId);
         setClientes((atuais) => atuais.filter((cliente) => String(cliente.id) !== String(clienteCriadoId)));
       }
       alert(erro?.message || 'Não foi possível cadastrar o cliente e aceitar o pedido.');

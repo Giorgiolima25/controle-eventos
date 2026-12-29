@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ActiveUserPresence, Screen } from './types';
 import Sidebar, { getSidebarTheme } from './components/Sidebar';
 import CustomerRegistration from './components/CustomerRegistration';
@@ -10,7 +10,7 @@ import InventoryHistory from './components/InventoryHistory';
 import OrderManagement from './components/OrderManagement'; 
 import Catalog from './components/Catalog'; 
 import BudgetDashboard from './components/BudgetDashboard';
-import { db } from './services/localStore';
+import { db, isSupabaseConfigured, supabase } from './services/supabaseClient';
 import {
   CompanyProfile,
   formatCompanyCep,
@@ -86,7 +86,9 @@ const App: React.FC = () => {
     return () => window.removeEventListener('pageshow', abrirMenuNoCelular);
   }, [isAuthenticated]);
   const [passwordInput, setPasswordInput] = useState('');
+  const [loginEmail, setLoginEmail] = useState('');
   const [error, setError] = useState(false);
+  const [loginErrorMessage, setLoginErrorMessage] = useState('');
   const [loginAttempt, setLoginAttempt] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const [isZooming, setIsZooming] = useState(false);
@@ -223,6 +225,7 @@ const App: React.FC = () => {
 
   const handleLogout = (message = '') => {
     sessionStorage.removeItem('gestao_eventos_auth');
+    void supabase.auth.signOut();
     setIsAuthenticated(false);
     setIsSidebarOpen(false);
     setIsCalendarOpen(false);
@@ -340,11 +343,18 @@ const App: React.FC = () => {
   };
 
   useEffect(() => {
-    const sessionAuth = sessionStorage.getItem('gestao_eventos_auth');
-    if (sessionAuth === 'true') {
-      setIsAuthenticated(true);
-    }
-
+    let mounted = true;
+    if (!isSupabaseConfigured) return;
+    supabase.auth.getSession().then(({ data }) => {
+      if (mounted) setIsAuthenticated(Boolean(data.session));
+    });
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (mounted) setIsAuthenticated(Boolean(session));
+    });
+    return () => {
+      mounted = false;
+      authListener.subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -423,7 +433,7 @@ const App: React.FC = () => {
       const [resReservas, resFuturas, resClientes] = await Promise.all([
         db.from('reservas').select('cliente_id, data_evento, data_devolucao, status'),
         db.from('reservas_futuras').select('cliente_id, data_evento, data_devolucao'),
-        db.from('cadastro').select('id, cliente')
+        db.from('clientes').select('id, cliente')
       ]);
 
       const clientesMap = (resClientes.data || []).reduce((acc: any, c: any) => {
@@ -523,23 +533,32 @@ const App: React.FC = () => {
     return dias;
   };
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isZooming) return;
-    if (passwordInput === accessPassword) {
-      setError(false);
-      setLogoutMessage('');
-      setIsZooming(true);
-      setTimeout(() => {
-        setIsAuthenticated(true);
-        setIsZooming(false);
-        sessionStorage.setItem('gestao_eventos_auth', 'true');
-      }, 700);
-    } else {
+    if (!isSupabaseConfigured) {
+      setLoginErrorMessage('Configure VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY no arquivo .env.local e reinicie o servidor.');
+      setError(true);
+      return;
+    }
+    setIsZooming(true);
+    setError(false);
+    setLoginErrorMessage('');
+    const { error: authError } = await supabase.auth.signInWithPassword({
+      email: loginEmail.trim(),
+      password: passwordInput
+    });
+    if (authError) {
       setLoginAttempt((attempt) => attempt + 1);
       setError(true);
+      setLoginErrorMessage('E-mail ou senha inválidos. Confira também se o usuário foi criado no Supabase.');
       setPasswordInput('');
+      setIsZooming(false);
+      return;
     }
+    setLogoutMessage('');
+    setIsAuthenticated(true);
+    setIsZooming(false);
   };
 
   const navigateTo = (screen: Screen) => {
@@ -612,13 +631,17 @@ const App: React.FC = () => {
             <h2 id="login-heading">Sua próxima festa<br />começa aqui.</h2>
             <p className="login-description">Acesse o sistema para cuidar de cada detalhe.</p>
             <form className="login-form" onSubmit={handleLogin}>
+              <label className="login-label" htmlFor="login-email">E-mail administrativo</label>
+              <input id="login-email" className="login-password" type="email" value={loginEmail}
+                onChange={(event) => { setLoginEmail(event.target.value); setError(false); setLoginErrorMessage(''); }}
+                placeholder="voce@empresa.com.br" autoComplete="username" required />
               <label className="login-label" htmlFor="login-password">Senha de acesso</label>
               <div className="login-password-wrap">
                 <div key={loginAttempt} className={`login-welcome-icon${isZooming ? ' login-welcome-icon--success' : error ? ' login-welcome-icon--error' : ''}`} aria-hidden="true">
                   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="10" width="14" height="11" rx="3" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" /></svg>
                 </div>
                 <input id="login-password" className="login-password" type={showPassword ? 'text' : 'password'} inputMode="numeric" value={passwordInput}
-                  onChange={(event) => { setPasswordInput(event.target.value); setError(false); }}
+                  onChange={(event) => { setPasswordInput(event.target.value); setError(false); setLoginErrorMessage(''); }}
                   placeholder="Digite sua senha" autoComplete="current-password" aria-invalid={error}
                   aria-describedby={error || logoutMessage ? 'login-message' : undefined} required />
                 <button className="login-password-toggle" type="button" onClick={() => setShowPassword(!showPassword)}
@@ -629,7 +652,7 @@ const App: React.FC = () => {
                   </svg>
                 </button>
               </div>
-              {(error || logoutMessage) && <p id="login-message" className={`login-message${error ? ' login-message--error' : ''}`} role={error ? 'alert' : 'status'}>{error ? 'Senha incorreta. Tente novamente.' : logoutMessage}</p>}
+              {(error || logoutMessage) && <p id="login-message" className={`login-message${error ? ' login-message--error' : ''}`} role={error ? 'alert' : 'status'}>{error ? loginErrorMessage : logoutMessage}</p>}
               <button className="login-submit" type="submit" disabled={isZooming}>
                 <span>{isZooming ? 'Entrando…' : 'Entrar no sistema'}</span>
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>

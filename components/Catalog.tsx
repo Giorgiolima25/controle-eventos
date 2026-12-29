@@ -1,5 +1,5 @@
-﻿import React, { useEffect, useState } from 'react';
-import { db } from '../services/localStore';
+import React, { useEffect, useState } from 'react';
+import { db } from '../services/supabaseClient';
 import { contarDigitos, formatarCpfCnpj, formatarTelefoneBR } from '../services/brInputMasks';
 
 const CATALOG_BRAND_COLOR_STORAGE_KEY = 'gestao_eventos_catalog_brand_color_v1';
@@ -259,7 +259,7 @@ const Catalog: React.FC = () => {
       setVerificandoAcesso(true);
       setMensagemBuscaCliente('Localizando seu cadastro...');
       try {
-        const { data, error } = await db.from('cadastro').select('*');
+        const { data, error } = await db.from('clientes').select('*');
         if (error) throw error;
         const cadastro = (data || []).find((item: any) => String(item['identificação'] || '').replace(/\D/g, '') === documento);
         if (!ativo) return;
@@ -295,7 +295,7 @@ const Catalog: React.FC = () => {
   useEffect(() => {
     if (showRegisterForm) {
         const fetchNextId = async () => {
-            const { data } = await db.from('cadastro').select('*');
+            const { data } = await db.from('clientes').select('*');
             if (data && data.length > 0) {
                 const ids = data
                     .map(d => parseInt(String(d['id-client'] || d.id || ''), 10))
@@ -334,7 +334,7 @@ const Catalog: React.FC = () => {
     
     setRegistering(true);
     try {
-        const { data, error } = await db.from('cadastro').insert([{
+        const { data, error } = await db.from('clientes').insert([{
             cliente: regNome.toUpperCase(),
             telefone: regTelefone,
             'identificação': regDocumento, 

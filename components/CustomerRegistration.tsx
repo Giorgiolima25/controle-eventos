@@ -1,5 +1,5 @@
-﻿import React, { useState, useEffect } from 'react';
-import { db } from '../services/localStore';
+import React, { useState, useEffect } from 'react';
+import { db } from '../services/supabaseClient';
 import { contarDigitos } from '../services/brInputMasks';
 
 interface RegistrationProps {
@@ -34,7 +34,7 @@ const CustomerRegistration: React.FC<RegistrationProps> = ({ onSaved }) => {
     const fetchNextId = async () => {
       try {
         const { data, error } = await db
-          .from('cadastro')
+          .from('clientes')
           .select('*');
 
         if (error) {
@@ -147,7 +147,7 @@ const CustomerRegistration: React.FC<RegistrationProps> = ({ onSaved }) => {
         const docParaVerificar = formData.doc.trim();
 
         const { data: dadosCliente, error: erroCpf } = await db
-          .from('cadastro')
+          .from('clientes')
           .select('cliente, identificação') 
           .eq('identificação', docParaVerificar);
 
@@ -174,7 +174,7 @@ const CustomerRegistration: React.FC<RegistrationProps> = ({ onSaved }) => {
       if (formData.idClient && formData.idClient.trim() !== '') {
         const idParaVerificar = formData.idClient.trim();
         const { data: clientesExistentes, error: erroBusca } = await db
-          .from('cadastro')
+          .from('clientes')
           .select('*');
 
         if (erroBusca) throw erroBusca;
@@ -191,7 +191,7 @@ const CustomerRegistration: React.FC<RegistrationProps> = ({ onSaved }) => {
           return; 
         }
       } else {
-        const { data, error } = await db.from('cadastro').select('*');
+        const { data, error } = await db.from('clientes').select('*');
         if (error) throw error;
         idFinal = calcularProximoIdCliente(data || []);
       }
@@ -212,7 +212,7 @@ const CustomerRegistration: React.FC<RegistrationProps> = ({ onSaved }) => {
         'nome_fantasia': isCNPJ ? formData.nomeFantasia : null 
       };
 
-      const { error } = await db.from("cadastro").insert([dadosParaSalvar]);
+      const { error } = await db.from("clientes").insert([dadosParaSalvar]);
 
       if (error) throw error;
       

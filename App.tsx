@@ -86,6 +86,12 @@ const App: React.FC = () => {
     return () => window.removeEventListener('pageshow', abrirMenuNoCelular);
   }, [isAuthenticated]);
   const [passwordInput, setPasswordInput] = useState('');
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
+  const [recoveryPassword, setRecoveryPassword] = useState('');
+  const [recoveryPasswordConfirmation, setRecoveryPasswordConfirmation] = useState('');
+  const [recoveryMessage, setRecoveryMessage] = useState('');
+  const [recoveryError, setRecoveryError] = useState(false);
+  const [recoveryCompleted, setRecoveryCompleted] = useState(false);
   const [loginEmail, setLoginEmail] = useState('');
   const [error, setError] = useState(false);
   const [loginErrorMessage, setLoginErrorMessage] = useState('');
@@ -348,8 +354,16 @@ const App: React.FC = () => {
     supabase.auth.getSession().then(({ data }) => {
       if (mounted) setIsAuthenticated(Boolean(data.session));
     });
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (mounted) setIsAuthenticated(Boolean(session));
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!mounted) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true);
+        setIsAuthenticated(false);
+        setRecoveryMessage('');
+        setRecoveryError(false);
+        return;
+      }
+      setIsAuthenticated(Boolean(session));
     });
     return () => {
       mounted = false;
@@ -561,6 +575,28 @@ const App: React.FC = () => {
     setIsZooming(false);
   };
 
+  const handlePasswordRecovery = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setRecoveryMessage('');
+    setRecoveryError(false);
+
+    if (recoveryPassword !== recoveryPasswordConfirmation) {
+      setRecoveryError(true);
+      setRecoveryMessage('As senhas não coincidem. Confira os dois campos.');
+      return;
+    }
+
+    const { error: updateError } = await supabase.auth.updateUser({ password: recoveryPassword });
+    if (updateError) {
+      setRecoveryError(true);
+      setRecoveryMessage(updateError.message || 'Não foi possível atualizar a senha. Solicite um novo link de recuperação.');
+      return;
+    }
+
+    setRecoveryCompleted(true);
+    setRecoveryMessage('Senha atualizada com sucesso.');
+  };
+
   const navigateTo = (screen: Screen) => {
     setCurrentScreen(screen);
     setIsSidebarOpen(false); 
@@ -597,6 +633,61 @@ const App: React.FC = () => {
 
   if (isCatalogRoute) {
     return <Catalog />;
+  }
+
+  if (isPasswordRecovery) {
+    return (
+      <main className="login-page">
+        <section className="login-story" aria-label="Gestão de Eventos e Locações">
+          <div className="login-photo" aria-hidden="true" />
+          <div className="login-story-shade" />
+          <header className="login-brand"><div><strong>ACESSO AO SISTEMA</strong></div></header>
+          <div className="login-story-copy">
+            <span className="login-eyebrow"><span /> SUA FESTA, NOSSO COMPROMISSO</span>
+            <h1>O começo de<br />momentos <em>especiais.</em></h1>
+            <p>Cada detalhe preparado com carinho.<br />Tudo para a sua celebração acontecer.</p>
+          </div>
+          <footer className="login-story-footer">
+            <span className="login-services-label">PARA CELEBRAR DO SEU JEITO</span>
+            <div className="login-services"><span>Mesas &amp; cadeiras</span><span>Louças &amp; taças</span><span>Tendas &amp; muito mais</span></div>
+          </footer>
+        </section>
+        <section className="login-access" aria-labelledby="recovery-heading">
+          <div className="login-access-top"><div className="login-support-area"><span className="login-management-label">ÁREA DE GESTÃO</span></div></div>
+          <div className="login-form-container">
+            <span className="login-form-eyebrow">RECUPERAÇÃO DE ACESSO</span>
+            <h2 id="recovery-heading">Crie uma nova senha.</h2>
+            <p className="login-description">Escolha uma senha para acessar o sistema.</p>
+            {recoveryCompleted ? (
+              <div>
+                <p className="login-message" role="status">{recoveryMessage}</p>
+                <button className="login-submit" type="button" onClick={() => { setIsPasswordRecovery(false); setIsAuthenticated(true); }}>
+                  <span>Continuar para o sistema</span>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
+                </button>
+              </div>
+            ) : (
+              <form className="login-form" onSubmit={handlePasswordRecovery}>
+                <label className="login-label" htmlFor="recovery-password">Nova senha</label>
+                <input id="recovery-password" className="login-password" type="password" value={recoveryPassword}
+                  onChange={(event) => { setRecoveryPassword(event.target.value); setRecoveryError(false); setRecoveryMessage(''); }}
+                  placeholder="Digite a nova senha" autoComplete="new-password" minLength={6} required />
+                <label className="login-label" htmlFor="recovery-password-confirmation">Confirme a nova senha</label>
+                <input id="recovery-password-confirmation" className="login-password" type="password" value={recoveryPasswordConfirmation}
+                  onChange={(event) => { setRecoveryPasswordConfirmation(event.target.value); setRecoveryError(false); setRecoveryMessage(''); }}
+                  placeholder="Digite a senha novamente" autoComplete="new-password" minLength={6} required />
+                {recoveryMessage && <p className={`login-message${recoveryError ? ' login-message--error' : ''}`} role={recoveryError ? 'alert' : 'status'}>{recoveryMessage}</p>}
+                <button className="login-submit" type="submit">
+                  <span>Salvar nova senha</span>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
+                </button>
+              </form>
+            )}
+          </div>
+          <footer className="login-access-footer"><span>Feito para organizar. Pensado para celebrar.</span></footer>
+        </section>
+      </main>
+    );
   }
 
   if (!isAuthenticated) {
